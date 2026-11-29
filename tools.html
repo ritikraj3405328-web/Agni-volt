@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Bijli-Paani Bachat Calculator, Wiring Diagram & Troubleshooter | Royal Tank</title>
+  <meta name="description" content="Free Water Tank Overflow Electricity & Water Savings Calculator, Royal Tank Wiring Diagram, 90-Day Sensor Cleaning Tracker, and 2-Minute LED Fault Troubleshooter." />
+  <meta name="theme-color" content="#0284C7" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/assets/css/crystal-theme.css" />
+  <style>
+    .savings-result-banner {
+      background: linear-gradient(135deg, #0B192C 0%, #0369A1 100%);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+      text-align: center;
+    }
+    @media (max-width: 600px) {
+      .savings-result-banner { grid-template-columns: 1fr; }
+    }
+    .sensor-bar-track {
+      width: 100%;
+      height: 14px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .sensor-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10B981, #06B6D4);
+      border-radius: 999px;
+      transition: width 0.4s var(--spring);
+    }
+    .led-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 9px;
+      margin: 12px 0;
+    }
+    .led-choice {
+      border: 1.5px solid var(--border-crystal);
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 12.5px;
+      transition: all 0.2s var(--spring);
+    }
+    .led-choice.selected {
+      border-color: var(--brand-cobalt);
+      background: #E0F2FE;
+    }
+    .wiring-svg-wrap {
+      background: #0B192C;
+      border-radius: 18px;
+      padding: 14px;
+      color: #F8FAFC;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div id="rt-toast" class="rt-toast" role="status" aria-live="polite"></div>
+
+  <div class="announcement-strip">
+    Smart Owner Utilities • Works Offline on Roof & Basement
+  </div>
+
+  <header class="crystal-header">
+    <div class="header-inner">
+      <a href="/" class="brand-lockup">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Smart Owner Tools</div>
+          <div class="brand-sub">ROYAL TANK • AGNI VOLT</div>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <div class="lang-pill" role="group" aria-label="Language Switch">
+          <div class="lang-pill-glider"></div>
+          <button type="button" id="btn-lang-en" class="active">EN</button>
+          <button type="button" id="btn-lang-hi">हिंदी</button>
+        </div>
+        <a href="/" class="icon-chip-btn">← Store</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- TOOL 1: BIJLI & PAANI BACHAT CALCULATOR -->
+    <section class="crystal-card">
+      <div class="section-kicker"><span>💡 FREE SAVINGS CALCULATOR</span></div>
+      <h1 style="font-size:20px;font-weight:800;margin-bottom:4px;">Bijli & Paani Bachat Calculator</h1>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
+        Calculate how much water and electricity bill you save every year with Royal Tank Auto Cut-Off.
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+        <div class="field-group">
+          <label class="field-label" for="calc-hp">Motor Power (HP)</label>
+          <select class="crystal-select" id="calc-hp">
+            <option value="0.5">0.5 HP (Tullu Pump)</option>
+            <option value="1" selected>1.0 HP (Submersible / Jet)</option>
+            <option value="1.5">1.5 HP (Heavy Submersible)</option>
+            <option value="2">2.0 HP (Commercial Pump)</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="calc-mins">Daily Overflow Minutes</label>
+          <input class="crystal-input mono" id="calc-mins" type="number" min="1" max="180" value="15" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="calc-rate">Electricity Rate (₹/Unit)</label>
+          <input class="crystal-input mono" id="calc-rate" type="number" min="1" max="30" value="8" />
+        </div>
+      </div>
+
+      <div class="savings-result-banner">
+        <div>
+          <div style="font-size:11px;color:#7DD3FC;font-weight:700;">WATER SAVED / YEAR</div>
+          <div class="mono" id="res-water-yr" style="font-size:22px;font-weight:800;margin-top:3px;">1,64,250 L</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#6EE7B7;font-weight:700;">ELECTRICITY SAVED / YEAR</div>
+          <div class="mono" id="res-money-yr" style="font-size:22px;font-weight:800;color:#34D399;margin-top:3px;">₹1,314</div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:#FDE68A;font-weight:700;">ROI PAYBACK TIME</div>
+          <div class="mono" id="res-roi" style="font-size:22px;font-weight:800;color:#FBBF24;margin-top:3px;">~9 Months</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOL 2: 90-DAY SENSOR CLEANING HEALTH REMINDER -->
+    <section class="crystal-card">
+      <div class="section-kicker"><span>🧼 SMART MAINTENANCE TRACKER</span></div>
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:4px;">90-Day Tank Sensor Health Bar</h2>
+      <p style="font-size:12.5px;color:var(--text-secondary);">
+        Hard water salt deposits can coat stainless probes after 90 days. Track your cleaning cycle for 100% reliable auto cut-off.
+      </p>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12.5px;font-weight:700;">
+        <span>Sensor Probe Purity</span>
+        <span class="mono" id="sensor-days-left" style="color:var(--brand-cobalt);">90 Days Remaining</span>
+      </div>
+      <div class="sensor-bar-track">
+        <div class="sensor-bar-fill" id="sensor-bar-fill" style="width:100%;"></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;">
+        <span style="font-size:11.5px;color:var(--text-muted);" id="sensor-last-cleaned">Tip: Gently rub sensor tips with fine sandpaper every 3 months.</span>
+        <button type="button" id="btn-reset-sensor" class="btn-secondary-crystal" style="padding:8px 14px;font-size:12px;">
+          ✔ Mark Sensor Cleaned Today
+        </button>
+      </div>
+    </section>
+
+    <!-- TOOL 3: 2-MINUTE LED FAULT TROUBLESHOOTER -->
+    <section class="crystal-card">
+      <div class="section-kicker"><span>🩺 INSTANT SELF-DIAGNOSIS</span></div>
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:4px;">2-Minute LED Fault Troubleshooter</h2>
+      <p style="font-size:12.5px;color:var(--text-secondary);">
+        Select what you see on your Royal Tank unit to get an instant fix:
+      </p>
+
+      <div class="led-btn-grid">
+        <button type="button" class="led-choice" data-fault="no_power">
+          ⚫ No Light On Unit
+        </button>
+        <button type="button" class="led-choice" data-fault="early_cut">
+          🔴 Cuts Off Before Tank Full
+        </button>
+        <button type="button" class="led-choice" data-fault="not_cutting">
+          🟢 Tank Overflowing (Not Cutting)
+        </button>
+        <button type="button" class="led-choice" data-fault="motor_hum">
+          ⚡ Relay Clicks But Pump Off
+        </button>
+      </div>
+
+      <div id="fault-solution-box" style="display:none;background:#F0F9FF;border:1px solid rgba(2,132,199,0.28);border-radius:15px;padding:14px;margin-top:8px;">
+        <div id="fault-title" style="font-weight:800;font-size:14px;color:var(--text-primary);margin-bottom:4px;"></div>
+        <div id="fault-steps" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;"></div>
+        <button type="button" id="btn-fault-wa" class="btn-cinematic" style="padding:9px 15px;font-size:12px;">
+          Send This Diagnostic on WhatsApp →
+        </button>
+      </div>
+    </section>
+
+    <!-- TOOL 4: INTERACTIVE WIRING DIAGRAM (MANUAL START + AUTO CUT-OFF) -->
+    <section class="crystal-card">
+      <div class="section-kicker"><span>🔌 ELECTRICIAN & DIY GUIDE</span></div>
+      <h2 style="font-size:18px;font-weight:800;margin-bottom:4px;">Manual Start + Auto Cut-Off Wiring Diagram</h2>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
+        Works offline on rooftops. Always turn OFF main MCB before connecting wires.
+      </p>
+
+      <div class="wiring-svg-wrap">
+        <svg viewBox="0 0 640 240" width="100%" style="min-width:520px;height:auto;display:block;">
+          <!-- Mains Supply -->
+          <rect x="16" y="34" width="120" height="72" rx="12" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+          <text x="76" y="64" fill="#38BDF8" font-size="12" font-weight="800" text-anchor="middle">230V AC MAINS</text>
+          <text x="76" y="84" fill="#CBD5E1" font-size="11" text-anchor="middle">Phase (L) & Neutral (N)</text>
+
+          <!-- Royal Tank Controller -->
+          <rect x="215" y="22" width="195" height="125" rx="16" fill="#0F2942" stroke="#06B6D4" stroke-width="2.5"/>
+          <text x="312" y="50" fill="#FFFFFF" font-size="14" font-weight="800" text-anchor="middle">ROYAL TANK UNIT</text>
+          <text x="312" y="68" fill="#7DD3FC" font-size="10.5" font-weight="700" text-anchor="middle">Manual Start + Auto Cut-Off</text>
+          <rect x="242" y="84" width="140" height="32" rx="8" fill="#10B981"/>
+          <text x="312" y="104" fill="#06281E" font-size="11" font-weight="800" text-anchor="middle">PUSH START BUTTON</text>
+
+          <!-- Water Pump -->
+          <rect x="490" y="34" width="132" height="72" rx="12" fill="#1E293B" stroke="#34D399" stroke-width="2"/>
+          <text x="556" y="64" fill="#34D399" font-size="12" font-weight="800" text-anchor="middle">WATER MOTOR</text>
+          <text x="556" y="84" fill="#CBD5E1" font-size="11" text-anchor="middle">Submersible / Tullu</text>
+
+          <!-- Overhead Tank -->
+          <rect x="235" y="172" width="155" height="54" rx="10" fill="#082F49" stroke="#38BDF8" stroke-width="2"/>
+          <text x="312" y="196" fill="#BAE6FD" font-size="11.5" font-weight="800" text-anchor="middle">OVERHEAD WATER TANK</text>
+          <text x="312" y="213" fill="#38BDF8" font-size="10" text-anchor="middle">2-Wire Low-Volt Top Sensor</text>
+
+          <!-- Connecting Wires -->
+          <line x1="136" y1="56" x2="215" y2="56" stroke="#EF4444" stroke-width="3"/>
+          <line x1="136" y1="84" x2="215" y2="84" stroke="#38BDF8" stroke-width="3"/>
+          <line x1="410" y1="56" x2="490" y2="56" stroke="#F59E0B" stroke-width="3"/>
+          <line x1="410" y1="84" x2="490" y2="84" stroke="#38BDF8" stroke-width="3"/>
+          <line x1="312" y1="147" x2="312" y2="172" stroke="#10B981" stroke-width="2.5" stroke-dasharray="5,4"/>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main Navigation">
+    <div class="bottom-nav-inner">
+      <a href="/" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Store</span>
+      </a>
+      <a href="/warranty" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Warranty</span>
+      </a>
+      <a href="/tools" class="nav-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        <span>Tools</span>
+      </a>
+      <a href="/apps" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Our Apps</span>
+      </a>
+      <a href="/admin" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Admin HQ</span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="/assets/js/secure-client.js"></script>
+  <script>
+    (() => {
+      const { openWhatsAppSupport, getLang, setLang } = window.RoyalTankCore;
+
+      function showToast(msg) {
+        const el = document.getElementById('rt-toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3000);
+      }
+
+      document.getElementById('btn-lang-en').addEventListener('click', () => setLang('en'));
+      document.getElementById('btn-lang-hi').addEventListener('click', () => setLang('hi'));
+      window.addEventListener('rt:langchange', (e) => {
+        document.getElementById('btn-lang-en').classList.toggle('active', e.detail.lang === 'en');
+        document.getElementById('btn-lang-hi').classList.toggle('active', e.detail.lang === 'hi');
+      });
+
+      // 1. Bijli & Paani Savings Calculator
+      function recalcSavings() {
+        const hp = parseFloat(document.getElementById('calc-hp').value) || 1;
+        const mins = Math.max(1, parseFloat(document.getElementById('calc-mins').value) || 15);
+        const rate = Math.max(1, parseFloat(document.getElementById('calc-rate').value) || 8);
+
+        // Approx 30 Litres/min per HP; 1 HP = 0.746 kW
+        const litresPerYear = Math.round(hp * 30 * mins * 365);
+        const kwhPerYear = (hp * 0.746) * (mins / 60) * 365;
+        const rupeesPerYear = Math.round(kwhPerYear * rate);
+        const roiMonths = Math.max(1, Math.round((1062 / Math.max(1, rupeesPerYear)) * 12));
+
+        document.getElementById('res-water-yr').textContent = `${litresPerYear.toLocaleString('en-IN')} L`;
+        document.getElementById('res-money-yr').textContent = `₹${rupeesPerYear.toLocaleString('en-IN')}`;
+        document.getElementById('res-roi').textContent = `~${roiMonths} Months`;
+      }
+
+      ['calc-hp', 'calc-mins', 'calc-rate'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', recalcSavings);
+      });
+      recalcSavings();
+
+      // 2. 90-Day Sensor Cleaning Tracker
+      const SENSOR_KEY = 'rt_sensor_cleaned_at';
+      function renderSensorHealth() {
+        let lastCleaned = Number(localStorage.getItem(SENSOR_KEY) || 0);
+        if (!lastCleaned) {
+          lastCleaned = Date.now();
+          localStorage.setItem(SENSOR_KEY, String(lastCleaned));
+        }
+        const elapsedDays = Math.floor((Date.now() - lastCleaned) / (1000 * 60 * 60 * 24));
+        const daysLeft = Math.max(0, 90 - elapsedDays);
+        const pct = Math.round((daysLeft / 90) * 100);
+
+        document.getElementById('sensor-days-left').textContent =
+          daysLeft === 0 ? 'Cleaning Due Now!' : `${daysLeft} Days Remaining`;
+        document.getElementById('sensor-bar-fill').style.width = `${Math.max(8, pct)}%`;
+      }
+
+      document.getElementById('btn-reset-sensor').addEventListener('click', () => {
+        localStorage.setItem(SENSOR_KEY, String(Date.now()));
+        renderSensorHealth();
+        showToast('✔ 90-Day Sensor Health Reset to 100%!');
+      });
+      renderSensorHealth();
+
+      // 3. 2-Minute LED Fault Troubleshooter
+      const FAULTS = {
+        no_power: {
+          title: '⚫ No LED Light On Royal Tank Unit',
+          steps: '1. Check main MCB / inverter bypass switch. 2. Verify Phase & Neutral input terminals are tightly screwed. 3. Check 230V AC supply in socket.',
+        },
+        early_cut: {
+          title: '🔴 Motor Cuts Off Before Tank Is Full',
+          steps: '1. Check if overhead tank sensor wires are touching each other inside the pipe. 2. Wipe moisture/carbon between the two sensor probes.',
+        },
+        not_cutting: {
+          title: '🟢 Tank Overflowing (Auto Cut-Off Not Triggering)',
+          steps: '1. Clean white salt scale from stainless sensor tips with sandpaper. 2. Check if sensor wire joint on roof is loose or rusted.',
+        },
+        motor_hum: {
+          title: '⚡ Relay Clicks But Pump Does Not Run',
+          steps: '1. Check submersible starter box capacitor or thermal overload reset button. 2. Verify output phase wire to motor starter.',
+        },
+      };
+
+      let selectedFaultTitle = '';
+      document.querySelectorAll('.led-choice').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.led-choice').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+          const info = FAULTS[btn.getAttribute('data-fault')];
+          if (!info) return;
+          selectedFaultTitle = info.title;
+          document.getElementById('fault-title').textContent = info.title;
+          document.getElementById('fault-steps').textContent = info.steps;
+          document.getElementById('fault-solution-box').style.display = 'block';
+        });
+      });
+
+      document.getElementById('btn-fault-wa').addEventListener('click', () => {
+        openWhatsAppSupport(`Hello AGNI VOLT ELECTRONIC, I checked Royal Tank Troubleshooter (${selectedFaultTitle}) and need technician assistance.`);
+      });
+
+      const curLang = getLang();
+      document.getElementById('btn-lang-en').classList.toggle('active', curLang === 'en');
+      document.getElementById('btn-lang-hi').classList.toggle('active', curLang === 'hi');
+    })();
+  </script>
+</body>
+</html>
