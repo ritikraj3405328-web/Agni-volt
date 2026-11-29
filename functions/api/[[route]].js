@@ -7,6 +7,7 @@
  * - Auto-amount UPI deep-link & Desktop QR generator
  * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
  * - Tamper-proof 6-month server-locked warranty & lifetime archive
+ * - Rate-limited direct server Admin login + Google/Firebase token verification
  */
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -259,7 +260,7 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
-// Security #1 & #8: Server-Side Admin Verification (Supports both Google & Console-Created Admin Email)
+// Security #1 & #8: Server-Side Admin Verification
 async function verifyAdminRequest(request, env, token) {
   const authHeader = request.headers.get('Authorization') || '';
   if (!authHeader.startsWith('Bearer ') || !env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
@@ -281,12 +282,10 @@ async function verifyAdminRequest(request, env, token) {
   const user = verifyData.users && verifyData.users[0];
   if (!user || !user.email || !user.localId) return null;
 
-  // Strictly match against Cloudflare Secret ADMIN_EMAIL
   if (user.email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
     return null;
   }
 
-  // Ensure admin_registry/{uid} exists so Firestore rules also recognize this verified admin
   const regDoc = await fsGetDoc(env, token, `admin_registry/${user.localId}`);
   if (!regDoc) {
     await fsSetDoc(env, token, `admin_registry/${user.localId}`, {
@@ -405,6 +404,61 @@ export async function onRequest(context) {
     }
 
     const token = await getGoogleAccessToken(env);
+
+    // 1B. DIRECT SERVER-SIDE ADMIN EMAIL & PASSWORD LOGIN (Security #1 & #9 — Bypasses Mobile Iframe Blocks)
+    if (route === 'admin-login' && request.method === 'POST') {
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_login', 6, 15 * 60 * 1000);
+      if (!allowed) {
+        return jsonResponse({ error: 'Too many failed login attempts. Locked for 15 minutes.' }, 429);
+      }
+
+      if (!env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
+        return jsonResponse({ error: 'Server secrets (ADMIN_EMAIL / FIREBASE_WEB_API_KEY) missing in Cloudflare.' }, 503);
+      }
+
+      const body = await request.json();
+      const email = String(body.email || '').trim();
+      const password = String(body.password || '');
+
+      if (!email || !password) {
+        return jsonResponse({ error: 'Please enter both Admin Email and Password.' }, 400);
+      }
+
+      if (email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
+        return jsonResponse({ error: 'Access Denied: Email does not match ADMIN_EMAIL in Cloudflare Secrets.' }, 403);
+      }
+
+      const signInRes = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.FIREBASE_WEB_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            password,
+            returnSecureToken: true,
+          }),
+        }
+      );
+
+      const signInData = await signInRes.json();
+      if (!signInRes.ok || !signInData.idToken) {
+        const fbErr = signInData?.error?.message || 'INVALID_LOGIN_CREDENTIALS';
+        return jsonResponse({ error: `Login Failed (${fbErr}). Check Firebase Authentication Users & Email/Password provider.` }, 401);
+      }
+
+      await fsSetDoc(env, token, `admin_registry/${signInData.localId}`, {
+        role: 'SUPER_ADMIN',
+        active: true,
+        syncedAtMs: Date.now(),
+      });
+
+      return jsonResponse({
+        ok: true,
+        idToken: signInData.idToken,
+        email: signInData.email,
+      });
+    }
 
     // 2. PUBLIC STORE CONFIG & APPS SHOWCASE LIST
     if (route === 'public-config' && request.method === 'GET') {
