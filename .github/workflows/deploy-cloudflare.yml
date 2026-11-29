@@ -18,6 +18,7 @@ jobs:
 
       - name: Inject Runtime Firebase Client Config from GitHub Secrets
         run: |
+          mkdir -p assets/js
           cat << 'EOF' > assets/js/firebase-runtime.js
           window.__RT_FIREBASE_CONFIG__ = {
             apiKey: "${{ secrets.FIREBASE_WEB_API_KEY }}",
@@ -29,10 +30,8 @@ jobs:
           EOF
 
       - name: Publish to Cloudflare Pages
-        uses: cloudflare/pages-action@v1
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: ${{ secrets.CLOUDFLARE_PROJECT_NAME }}
-          directory: .
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy . --project-name=${{ secrets.CLOUDFLARE_PROJECT_NAME }} --branch=main
