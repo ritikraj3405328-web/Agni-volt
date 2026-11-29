@@ -1,0 +1,6 @@
+/warranty  /warranty.html  200
+/tools     /tools.html     200
+/apps      /apps.html      200
+/admin     /admin.html     200
+/.env      /404.html       404
+/.git/*    /404.html       404
