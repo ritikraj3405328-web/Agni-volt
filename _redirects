@@ -1,2 +1,1 @@
-/.env      /index.html   404
-/.git/*    /index.html   404
+# Cloudflare Pages handles clean URLs (/warranty, /tools, /apps, /admin) natively without redirects.
