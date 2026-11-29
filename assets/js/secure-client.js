@@ -149,11 +149,23 @@ window.RoyalTankCore = (() => {
     });
   }
 
-  // 7. Service Worker & Two-Way Push Notification Registration
-  async function initServiceWorkerAndPush(role = 'customer') {
+  // 7. Service Worker & Auto-Purge Legacy Redirect Caches
+  async function initServiceWorkerAndPush() {
+    if ('caches' in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(
+          keys
+            .filter((k) => k === 'royal-tank-crystal-v1' || k === 'royal-tank-crystal-v2')
+            .map((k) => caches.delete(k))
+        );
+      } catch (_) {}
+    }
+
     if (!('serviceWorker' in navigator)) return;
     try {
-      await navigator.serviceWorker.register('/sw.js');
+      const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+      reg.update().catch(() => {});
     } catch (_) {}
   }
 
