@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>6-Month Digital Warranty Vault & GST Invoice | Royal Tank — AGNI VOLT ELECTRONIC</title>
+  <meta name="description" content="Verify your Royal Tank Water Stopper 6-month server-locked warranty, scan box QR code, and download your colourful GST tax invoice offline or online." />
+  <meta name="theme-color" content="#0284C7" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/assets/css/crystal-theme.css" />
+  <style>
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .cd-box {
+      background: linear-gradient(145deg, #0B192C 0%, #0F2942 100%);
+      color: #FFFFFF;
+      border-radius: 15px;
+      padding: 12px 6px;
+      text-align: center;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .cd-num {
+      font-size: 22px;
+      font-weight: 800;
+      color: #38BDF8;
+      line-height: 1.1;
+    }
+    .cd-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #94A3B8;
+      margin-top: 4px;
+      letter-spacing: 0.5px;
+    }
+    .status-pill-active {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #DCFCE7;
+      color: #15803D;
+      border: 1px solid #86EFAC;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .status-pill-expired {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FEE2E2;
+      color: #B91C1C;
+      border: 1px solid #FCA5A5;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .qr-scanner-box {
+      display: none;
+      margin-top: 12px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid var(--brand-cobalt);
+      background: #0B192C;
+      position: relative;
+    }
+    .qr-scanner-box video {
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+      display: block;
+    }
+    .qr-scan-line {
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      height: 2px;
+      background: #38BDF8;
+      box-shadow: 0 0 12px #38BDF8;
+      animation: scanSweep 2.2s ease-in-out infinite;
+    }
+    @keyframes scanSweep {
+      0%, 100% { top: 22%; }
+      50% { top: 76%; }
+    }
+    .vault-saved-item {
+      background: #FFFFFF;
+      border: 1px solid var(--border-crystal);
+      border-radius: 15px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="rt-toast" class="rt-toast" role="status" aria-live="polite"></div>
+
+  <div class="announcement-strip">
+    Tamper-Proof Server Clock • 6-Month Warranty Auto-Active From Invoice Time
+  </div>
+
+  <header class="crystal-header">
+    <div class="header-inner">
+      <a href="/" class="brand-lockup">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Warranty & GST Vault</div>
+          <div class="brand-sub">ROYAL TANK • AGNI VOLT</div>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <div class="lang-pill" role="group" aria-label="Language Switch">
+          <div class="lang-pill-glider"></div>
+          <button type="button" id="btn-lang-en" class="active">EN</button>
+          <button type="button" id="btn-lang-hi">हिंदी</button>
+        </div>
+        <a href="/" class="icon-chip-btn">← Store</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- SECTION 1: QR SCANNER & SERIAL LOOKUP -->
+    <section class="crystal-card no-print">
+      <div class="section-kicker">
+        <span class="pulse-dot"></span>
+        <span>SERVER-VERIFIED WARRANTY CHECK</span>
+      </div>
+      <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;" data-i18n="wTitle">
+        Verify 6-Month Warranty & Download GST Bill
+      </h1>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;" data-i18n="wSub">
+        Scan the QR code printed on your Royal Tank box/bill or enter your Serial Number + last 4 digits of mobile number. Changing phone date/time cannot alter server warranty validity.
+      </p>
+
+      <div style="display:flex;flex-wrap:wrap;gap:9px;margin-bottom:14px;">
+        <button type="button" id="btn-start-qr" class="btn-cinematic" style="padding:11px 16px;font-size:13px;">
+          📷 Scan Box / Invoice QR Code
+        </button>
+        <button type="button" id="btn-stop-qr" class="btn-secondary-crystal" style="display:none;padding:11px 14px;font-size:12.5px;">
+          ✕ Stop Camera
+        </button>
+      </div>
+
+      <div id="qr-scanner-box" class="qr-scanner-box">
+        <video id="qr-video" playsinline muted></video>
+        <div class="qr-scan-line"></div>
+        <div style="padding:8px 12px;font-size:11.5px;color:#BAE6FD;text-align:center;">
+          Point camera at Royal Tank QR Code...
+        </div>
+      </div>
+
+      <form id="verify-form" style="display:grid;grid-template-columns:1.3fr 0.9fr auto;gap:10px;align-items:end;margin-top:10px;">
+        <div class="field-group">
+          <label class="field-label" for="inp-serial">Serial Number (e.g. RT-20261129-XXXX)</label>
+          <input class="crystal-input mono" id="inp-serial" type="text" maxlength="32" required placeholder="RT-YYYYMMDD-XXXXXXXX" style="text-transform:uppercase;" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="inp-last4">Mobile Last 4 Digits</label>
+          <input class="crystal-input mono" id="inp-last4" type="tel" inputmode="numeric" maxlength="4" placeholder="2365" />
+        </div>
+        <button type="submit" id="btn-verify-submit" class="btn-cinematic" style="padding:12px 18px;">
+          Verify →
+        </button>
+      </form>
+      <style>
+        @media (max-width: 680px) {
+          #verify-form { grid-template-columns: 1fr !important; }
+        }
+      </style>
+    </section>
+
+    <!-- SECTION 2: LIVE COUNTDOWN + COLOURFUL BRANDED GST INVOICE -->
+    <section id="warranty-output-section" style="display:none;"></section>
+
+    <!-- SECTION 3: OFFLINE SAVED WARRANTY VAULT (WORKS WITHOUT INTERNET) -->
+    <section class="crystal-card no-print">
+      <div class="section-kicker">
+        <span>📲 OFFLINE ROOF / BASEMENT VAULT</span>
+      </div>
+      <h2 style="font-size:17px;font-weight:800;margin-bottom:4px;">Saved Warranties on This Phone</h2>
+      <p style="font-size:12px;color:var(--text-secondary);">
+        Verified certificates are cached securely on your device so you can show your warranty card & GST bill even without mobile signal.
+      </p>
+      <div id="offline-vault-list"></div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Main Navigation">
+    <div class="bottom-nav-inner">
+      <a href="/" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Store</span>
+      </a>
+      <a href="/warranty" class="nav-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Warranty</span>
+      </a>
+      <a href="/tools" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        <span>Tools</span>
+      </a>
+      <a href="/apps" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Our Apps</span>
+      </a>
+      <a href="/admin" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Admin HQ</span>
+      </a>
+    </div>
+  </nav>
+
+  <script src="/assets/js/secure-client.js"></script>
+  <script>
+    (() => {
+      const {
+        escapeHTML,
+        getServerNowMs,
+        apiRequest,
+        openWhatsAppSupport,
+        saveWarrantyToOfflineVault,
+        getOfflineVaultWarranties,
+        getLang,
+        setLang,
+      } = window.RoyalTankCore;
+
+      let countdownTimer = null;
+      let qrStream = null;
+      let qrScanLoop = null;
+      let activeQrSig = '';
+
+      function showToast(msg) {
+        const el = document.getElementById('rt-toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3200);
+      }
+
+      const I18N = {
+        en: {
+          wTitle: 'Verify 6-Month Warranty & Download GST Bill',
+          wSub: 'Scan the QR code printed on your Royal Tank box/bill or enter your Serial Number + last 4 digits of mobile number. Changing phone date/time cannot alter server warranty validity.',
+        },
+        hi: {
+          wTitle: '6 महीने की वारंटी और GST बिल सत्यापित करें',
+          wSub: 'अपने Royal Tank बॉक्स या बिल का QR कोड स्कैन करें या सीरियल नंबर और मोबाइल के आखिरी 4 अंक डालें। फोन की तारीख बदलने से सर्वर वारंटी नहीं बदलेगी।',
+        },
+      };
+
+      function applyLanguage(lang) {
+        document.getElementById('btn-lang-en').classList.toggle('active', lang === 'en');
+        document.getElementById('btn-lang-hi').classList.toggle('active', lang === 'hi');
+        const dict = I18N[lang] || I18N.en;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const k = el.getAttribute('data-i18n');
+          if (dict[k]) el.textContent = dict[k];
+        });
+      }
+
+      document.getElementById('btn-lang-en').addEventListener('click', () => setLang('en'));
+      document.getElementById('btn-lang-hi').addEventListener('click', () => setLang('hi'));
+      window.addEventListener('rt:langchange', (e) => applyLanguage(e.detail.lang));
+
+      function renderWarrantyAndInvoice(w) {
+        saveWarrantyToOfflineVault(w);
+        renderOfflineVaultList();
+
+        const container = document.getElementById('warranty-output-section');
+        container.style.display = 'block';
+
+        const startFormatted = new Date(Number(w.createdAtMs)).toLocaleString('en-IN', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+        const expiryFormatted = new Date(Number(w.expiryAtMs)).toLocaleString('en-IN', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+        });
+
+        const verifyUrl = `${window.location.origin}/warranty?serial=${encodeURIComponent(w.serialNo)}&sig=${encodeURIComponent(w.qrSignature || '')}`;
+        const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(verifyUrl)}`;
+
+        const isCurrentlyActive = Number(w.expiryAtMs) > getServerNowMs();
+
+        container.innerHTML = `
+          <div class="crystal-card" style="margin-bottom:16px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-size:11px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.6px;">TAMPER-PROOF SERVER CLOCK</div>
+                <h2 style="font-size:19px;font-weight:800;">6-Month Digital Warranty Status</h2>
+              </div>
+              <span id="live-status-badge" class="${isCurrentlyActive ? 'status-pill-active' : 'status-pill-expired'}">
+                ${isCurrentlyActive ? '● ACTIVE PROTECTION' : '● WARRANTY EXPIRED'}
+              </span>
+            </div>
+
+            <div class="countdown-grid">
+              <div class="cd-box"><div class="cd-num mono" id="cd-days">00</div><div class="cd-lbl">Days</div></div>
+              <div class="cd-box"><div class="cd-num mono" id="cd-hours">00</div><div class="cd-lbl">Hours</div></div>
+              <div class="cd-box"><div class="cd-num mono" id="cd-mins">00</div><div class="cd-lbl">Minutes</div></div>
+              <div class="cd-box"><div class="cd-num mono" id="cd-secs">00</div><div class="cd-lbl">Seconds</div></div>
+            </div>
+
+            <div style="font-size:12px;color:var(--text-secondary);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;">
+              <span>Activated: <strong>${escapeHTML(startFormatted)}</strong></span>
+              <span>Valid Until: <strong>${escapeHTML(expiryFormatted)}</strong></span>
+            </div>
+          </div>
+
+          <div class="invoice-sheet">
+            <div class="invoice-banner">
+              <div>
+                <div style="font-size:11px;font-weight:700;letter-spacing:0.8px;opacity:0.88;">ORIGINAL TAX INVOICE & WARRANTY CERTIFICATE</div>
+                <div style="font-size:21px;font-weight:800;margin-top:2px;">AGNI VOLT ELECTRONIC</div>
+                <div style="font-size:12px;opacity:0.92;">Patna, Bihar • GSTIN: ${escapeHTML(w.gstin || '10AABCA0000A1Z5')}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="invoice-badge-pill">INVOICE #${escapeHTML(w.invoiceId)}</div>
+                <div style="font-size:11px;margin-top:6px;opacity:0.9;">Serial: <strong class="mono">${escapeHTML(w.serialNo)}</strong></div>
+              </div>
+            </div>
+
+            <div class="invoice-body">
+              <div class="invoice-grid-2">
+                <div class="invoice-box">
+                  <div style="font-size:11px;font-weight:800;color:#0369A1;margin-bottom:4px;">CUSTOMER DETAILS</div>
+                  <div style="font-size:14px;font-weight:800;">${escapeHTML(w.customerName)}</div>
+                  <div>Registered Mobile: <strong>${escapeHTML(w.phoneMasked || ('XXXXXX' + (w.phoneLast4 || '****')))}</strong></div>
+                  <div>${escapeHTML(w.address || 'Verified Buyer')}</div>
+                </div>
+                <div class="invoice-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                  <div>
+                    <div style="font-size:11px;font-weight:800;color:#059669;margin-bottom:4px;">SERVER LOCKED VALIDITY</div>
+                    <div>Period: <strong>6 Months (180+ Days)</strong></div>
+                    <div>Start: <strong>${escapeHTML(startFormatted)}</strong></div>
+                    <div>End: <strong>${escapeHTML(expiryFormatted)}</strong></div>
+                  </div>
+                  <img src="${qrImgUrl}" alt="Verification QR" width="84" height="84" style="border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;padding:4px;" />
+                </div>
+              </div>
+
+              <table class="invoice-table">
+                <thead>
+                  <tr>
+                    <th>Product Description</th>
+                    <th>HSN</th>
+                    <th>Qty</th>
+                    <th>Rate</th>
+                    <th>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <strong>${escapeHTML(w.productName || 'Royal Tank — Automatic Water Stopper (Manual Start + Auto Cut-Off)')}</strong>
+                      <div style="font-size:11px;color:#64748B;">6 Months Manufacturer Replacement/Repair Warranty</div>
+                    </td>
+                    <td class="mono">8536</td>
+                    <td class="mono">${escapeHTML(String(w.quantity || 1))}</td>
+                    <td class="mono">₹${Number(w.unitPrice || 900).toLocaleString('en-IN')}</td>
+                    <td class="mono">₹${Number(w.taxableSubtotal || 900).toLocaleString('en-IN')}</td>
+                  </tr>
+                  <tr>
+                    <td colspan="4" style="text-align:right;font-weight:700;color:#475569;">GST (${escapeHTML(String(w.gstPercent ?? 18))}%)</td>
+                    <td class="mono">₹${Number(w.gstAmount || 162).toLocaleString('en-IN')}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="invoice-total-strip">
+                <span>GRAND TOTAL (INCLUSIVE OF GST)</span>
+                <span class="mono" style="font-size:20px;color:#0284C7;">₹${Number(w.grandTotal || 1062).toLocaleString('en-IN')}</span>
+              </div>
+
+              <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;" class="no-print">
+                <button type="button" onclick="window.print()" class="btn-cinematic" style="padding:11px 18px;font-size:13px;">
+                  🖨️ Download / Print Colourful GST Invoice
+                </button>
+                <button type="button" id="btn-claim-wa" class="btn-secondary-crystal">
+                  💬 WhatsApp Warranty Support
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-claim-wa').addEventListener('click', () => {
+          openWhatsAppSupport(`Hello AGNI VOLT ELECTRONIC, I need support for Royal Tank Serial: ${w.serialNo} (Invoice: ${w.invoiceId}).`);
+        });
+
+        startServerLockedCountdown(Number(w.expiryAtMs));
+      }
+
+      function startServerLockedCountdown(expiryAtMs) {
+        if (countdownTimer) clearInterval(countdownTimer);
+
+        function tick() {
+          const nowServer = getServerNowMs();
+          const diff = Math.max(0, expiryAtMs - nowServer);
+
+          const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+          const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+          const mins = Math.floor((diff / (1000 * 60)) % 60);
+          const secs = Math.floor((diff / 1000) % 60);
+
+          const dEl = document.getElementById('cd-days');
+          if (!dEl) return;
+
+          dEl.textContent = String(days).padStart(2, '0');
+          document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+          document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
+          document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
+
+          if (diff === 0) {
+            const badge = document.getElementById('live-status-badge');
+            if (badge) {
+              badge.className = 'status-pill-expired';
+              badge.textContent = '● WARRANTY EXPIRED';
+            }
+            clearInterval(countdownTimer);
+          }
+        }
+
+        tick();
+        countdownTimer = setInterval(tick, 1000);
+      }
+
+      async function verifyWarranty(serialNo, phoneLast4, qrSig = '') {
+        const btn = document.getElementById('btn-verify-submit');
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+
+        try {
+          const res = await apiRequest('verify-warranty', {
+            method: 'POST',
+            body: JSON.stringify({ serialNo, phoneLast4, qrSig }),
+          });
+          renderWarrantyAndInvoice(res.warranty);
+          showToast('Server-Verified Warranty Loaded.');
+        } catch (err) {
+          // Offline fallback check
+          const localMatch = getOfflineVaultWarranties().find(
+            (item) => item.serialNo === serialNo.toUpperCase()
+          );
+          if (localMatch) {
+            renderWarrantyAndInvoice(localMatch);
+            showToast('Offline Mode: Loaded cached certificate.');
+          } else {
+            showToast(err.message || 'Verification failed.');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Verify →';
+        }
+      }
+
+      document.getElementById('verify-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const serial = document.getElementById('inp-serial').value.trim().toUpperCase();
+        const last4 = document.getElementById('inp-last4').value.trim();
+        verifyWarranty(serial, last4, activeQrSig);
+      });
+
+      // Built-in Camera QR Code Scanner
+      function stopQrScanner() {
+        if (qrScanLoop) {
+          clearInterval(qrScanLoop);
+          qrScanLoop = null;
+        }
+        if (qrStream) {
+          qrStream.getTracks().forEach((t) => t.stop());
+          qrStream = null;
+        }
+        document.getElementById('qr-scanner-box').style.display = 'none';
+        document.getElementById('btn-stop-qr').style.display = 'none';
+      }
+
+      document.getElementById('btn-stop-qr').addEventListener('click', stopQrScanner);
+
+      document.getElementById('btn-start-qr').addEventListener('click', async () => {
+        if (!('BarcodeDetector' in window)) {
+          showToast('Your browser camera QR scanner is unavailable. Enter Serial No below.');
+          document.getElementById('inp-serial').focus();
+          return;
+        }
+        try {
+          qrStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+          });
+          const video = document.getElementById('qr-video');
+          video.srcObject = qrStream;
+          await video.play();
+
+          document.getElementById('qr-scanner-box').style.display = 'block';
+          document.getElementById('btn-stop-qr').style.display = 'inline-flex';
+
+          const detector = new BarcodeDetector({ formats: ['qr_code'] });
+          qrScanLoop = setInterval(async () => {
+            try {
+              const codes = await detector.detect(video);
+              if (codes.length > 0) {
+                const rawVal = codes[0].rawValue || '';
+                stopQrScanner();
+                try {
+                  const parsedUrl = new URL(rawVal);
+                  const s = parsedUrl.searchParams.get('serial') || '';
+                  const sig = parsedUrl.searchParams.get('sig') || '';
+                  if (s) {
+                    document.getElementById('inp-serial').value = s.toUpperCase();
+                    activeQrSig = sig;
+                    verifyWarranty(s.toUpperCase(), '', sig);
+                    return;
+                  }
+                } catch (_) {}
+                document.getElementById('inp-serial').value = rawVal.toUpperCase();
+                showToast('QR Scanned! Enter last 4 digits of mobile to unlock.');
+              }
+            } catch (_) {}
+          }, 500);
+        } catch (_) {
+          showToast('Camera permission denied. Enter Serial Number manually.');
+        }
+      });
+
+      function renderOfflineVaultList() {
+        const listEl = document.getElementById('offline-vault-list');
+        const items = getOfflineVaultWarranties();
+        if (!items.length) {
+          listEl.innerHTML = `<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">No certificates saved yet on this device.</div>`;
+          return;
+        }
+        listEl.innerHTML = items.map((item) => `
+          <div class="vault-saved-item">
+            <div>
+              <div class="mono" style="font-size:13px;font-weight:800;color:var(--brand-cobalt);">${escapeHTML(item.serialNo)}</div>
+              <div style="font-size:11.5px;color:var(--text-secondary);">${escapeHTML(item.customerName)} • ₹${Number(item.grandTotal || 0).toLocaleString('en-IN')}</div>
+            </div>
+            <button type="button" class="btn-secondary-crystal" style="padding:7px 12px;font-size:12px;" data-open-serial="${escapeHTML(item.serialNo)}">
+              Open Bill
+            </button>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('[data-open-serial]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = items.find((x) => x.serialNo === btn.getAttribute('data-open-serial'));
+            if (target) renderWarrantyAndInvoice(target);
+          });
+        });
+      }
+
+      // Auto-load if opened via QR link (?serial=RT-...&sig=...)
+      const params = new URLSearchParams(window.location.search);
+      const urlSerial = (params.get('serial') || '').trim().toUpperCase();
+      const urlSig = (params.get('sig') || '').trim();
+      if (urlSerial) {
+        document.getElementById('inp-serial').value = urlSerial;
+        activeQrSig = urlSig;
+        verifyWarranty(urlSerial, '', urlSig);
+      }
+
+      applyLanguage(getLang());
+      renderOfflineVaultList();
+    })();
+  </script>
+</body>
+</html>
