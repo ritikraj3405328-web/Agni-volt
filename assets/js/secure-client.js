@@ -1,13 +1,14 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
- * Shared Multi-Page Security, Offline Vault, 7-Second PWA Banner & Push Client
+ * Shared Multi-Page Security, True WebAPK PNG Manifest Injector,
+ * Offline Vault, 7-Second Auto-Hide PWA Install Banner & Push Client
  */
 
 window.RoyalTankCore = (() => {
   let serverClockOffsetMs = 0;
   let deferredInstallPrompt = null;
 
-  // 1. XSS Protection Helper (Audit #11)
+  // 1. XSS Protection Helper (Security Rule #11)
   function escapeHTML(str) {
     if (str === null || str === undefined) return '';
     return String(str).replace(/[&<>"'`]/g, (m) => ({
@@ -77,7 +78,131 @@ window.RoyalTankCore = (() => {
     }
   }
 
-  // 6. 7-Second Auto-Hide PWA Install Banner
+  // 6. True Native WebAPK PNG Icon & Manifest Generator (Forces Real App Install instead of Chrome Shortcut)
+  function renderCrispPngIconDataUrl(size) {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+
+    // Rounded background gradient
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#0B192C');
+    grad.addColorStop(0.55, '#0284C7');
+    grad.addColorStop(1, '#06B6D4');
+
+    const r = Math.round(size * 0.22);
+    ctx.beginPath();
+    ctx.moveTo(r, 0);
+    ctx.lineTo(size - r, 0);
+    ctx.quadraticCurveTo(size, 0, size, r);
+    ctx.lineTo(size, size - r);
+    ctx.quadraticCurveTo(size, size, size - r, size);
+    ctx.lineTo(r, size);
+    ctx.quadraticCurveTo(0, size, 0, size - r);
+    ctx.lineTo(0, r);
+    ctx.quadraticCurveTo(0, 0, r, 0);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Inner glowing ring
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = Math.max(3, Math.round(size * 0.025));
+    ctx.stroke();
+
+    // Water Droplet Emblem
+    const cx = size / 2;
+    const topY = size * 0.2;
+    const botY = size * 0.74;
+    const dropR = size * 0.21;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, topY);
+    ctx.bezierCurveTo(
+      cx + dropR * 1.35,
+      size * 0.44,
+      cx + dropR,
+      botY,
+      cx,
+      botY
+    );
+    ctx.bezierCurveTo(
+      cx - dropR,
+      botY,
+      cx - dropR * 1.35,
+      size * 0.44,
+      cx,
+      topY
+    );
+    ctx.closePath();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+
+    // RT Monogram inside droplet
+    ctx.fillStyle = '#0284C7';
+    ctx.font = `800 ${Math.round(size * 0.16)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('RT', cx, size * 0.55);
+
+    return canvas.toDataURL('image/png');
+  }
+
+  function injectTrueNativeAppManifest() {
+    try {
+      const png192 = renderCrispPngIconDataUrl(192);
+      const png512 = renderCrispPngIconDataUrl(512);
+      if (!png192 || !png512) return;
+
+      const origin = window.location.origin;
+      const dynamicManifest = {
+        id: `${origin}/?source=pwa`,
+        name: 'Royal Tank — AGNI VOLT ELECTRONIC',
+        short_name: 'Royal Tank',
+        description: 'Manual Start + Automatic Water Tank Overflow Cut-Off Controller, 6-Month Tamper-Proof Warranty & GST Invoice App.',
+        start_url: `${origin}/?source=pwa`,
+        scope: `${origin}/`,
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#F4F8FB',
+        theme_color: '#0284C7',
+        icons: [
+          {
+            src: png192,
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: png512,
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable',
+          },
+        ],
+        shortcuts: [
+          { name: '6-Month Warranty & Bill', short_name: 'Warranty', url: `${origin}/warranty` },
+          { name: 'Wiring & Savings Tools', short_name: 'Tools', url: `${origin}/tools` },
+          { name: 'Our Apps & Tools', short_name: 'Our Apps', url: `${origin}/apps` },
+        ],
+      };
+
+      const blob = new Blob([JSON.stringify(dynamicManifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(blob);
+
+      let linkEl = document.querySelector('link[rel="manifest"]');
+      if (!linkEl) {
+        linkEl = document.createElement('link');
+        linkEl.rel = 'manifest';
+        document.head.appendChild(linkEl);
+      }
+      linkEl.href = manifestUrl;
+    } catch (_) {}
+  }
+
+  // 7. 7-Second Auto-Hide Native PWA App Install Banner
   function initSevenSecondPwaBanner() {
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
@@ -113,14 +238,14 @@ window.RoyalTankCore = (() => {
 
       banner.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">
-          <div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#0284C7,#06B6D4);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;">RT</div>
+          <div style="width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#0284C7,#06B6D4);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#FFF;">RT</div>
           <div>
-            <div style="font-size:13px;font-weight:700;line-height:1.2;">Install Royal Tank App</div>
-            <div style="font-size:11px;color:#BAE6FD;margin-top:2px;">Offline Warranty Card & Wiring Guide</div>
+            <div style="font-size:13px;font-weight:800;line-height:1.2;">Install Royal Tank App</div>
+            <div style="font-size:11px;color:#BAE6FD;margin-top:2px;">Native App • Offline Warranty & Wiring</div>
           </div>
         </div>
-        <button id="rt-pwa-install-btn" style="border:none;border-radius:11px;padding:8px 13px;font-size:12px;font-weight:700;color:#082F49;background:linear-gradient(135deg,#38BDF8,#67E8F9);cursor:pointer;white-space:nowrap;">
-          Install
+        <button id="rt-pwa-install-btn" style="border:none;border-radius:11px;padding:9px 14px;font-size:12px;font-weight:800;color:#082F49;background:linear-gradient(135deg,#38BDF8,#67E8F9);cursor:pointer;white-space:nowrap;">
+          Install App
         </button>
       `;
 
@@ -149,7 +274,7 @@ window.RoyalTankCore = (() => {
     });
   }
 
-  // 7. Service Worker & Auto-Purge Legacy Redirect Caches
+  // 8. Service Worker & Auto-Purge Legacy Redirect Caches
   async function initServiceWorkerAndPush() {
     if ('caches' in window) {
       try {
@@ -169,7 +294,7 @@ window.RoyalTankCore = (() => {
     } catch (_) {}
   }
 
-  // 8. Bilingual Helper (Hindi + English Toggle)
+  // 9. Bilingual Helper (Hindi + English Toggle)
   function getLang() {
     return localStorage.getItem('rt_lang') || 'en';
   }
@@ -181,6 +306,7 @@ window.RoyalTankCore = (() => {
   }
 
   // Auto-boot shared behaviors
+  injectTrueNativeAppManifest();
   document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-lang', getLang());
     initSevenSecondPwaBanner();
