@@ -1,0 +1,22 @@
+royal-tank-pwa/
+├── index.html                      (Batch 2 - Home, Simulator & Store)
+├── warranty.html                   (Batch 3 - Warranty Vault, QR & GST Invoice)
+├── tools.html                      (Batch 3 - Calculators, Wiring & Troubleshooter)
+├── apps.html                       (Batch 3 - Your Apps & Tools Showcase Hub)
+├── admin.html                      (Batch 4 - 15+ Feature Master Admin HQ)
+├── manifest.json                   (Batch 4 - PWA App Manifest)
+├── sw.js                           (Batch 4 - Offline Cache + 2-Way Push Worker)
+├── _headers                        (Batch 1 - Security Headers & File Blockers)
+├── _redirects                      (Batch 1 - Clean Multi-Page Routing)
+├── firestore.rules                 (Batch 1 - Tamper-Proof Database Lock)
+├── assets/
+│   ├── css/
+│   │   └── crystal-theme.css       (Batch 2 - Design 2 Hydro-Luxe 60fps UI)
+│   └── js/
+│       └── secure-client.js        (Batch 1 - Zero-Secret API, XSS Guard & 7s PWA Banner)
+├── functions/
+│   └── api/
+│       └── [[route]].js            (Batch 1 - Cloudflare Serverless Security Backend)
+└── .github/
+    └── workflows/
+        └── deploy-cloudflare.yml   (Batch 1 - GitHub Secrets Build Pipeline)
