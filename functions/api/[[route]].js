@@ -1,7 +1,7 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Enforces all 12 applicable security rules at the edge.
+ * Enforces all 12 applicable security rules at the edge + serves safe runtime client config.
  */
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -77,7 +77,7 @@ function base64UrlEncode(data) {
 
 async function getGoogleAccessToken(env) {
   if (!env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY || !env.FIREBASE_PROJECT_ID) {
-    throw new Error('Server configuration missing');
+    throw new Error('Server configuration missing in Cloudflare Environment Variables');
   }
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'RS256', typ: 'JWT' };
@@ -267,7 +267,6 @@ async function verifyAdminRequest(request, env, token) {
     return null;
   }
 
-  // Ensure admin_registry/{uid} exists so Firestore rules also recognize this verified admin
   const regDoc = await fsGetDoc(env, token, `admin_registry/${user.localId}`);
   if (!regDoc) {
     await fsSetDoc(env, token, `admin_registry/${user.localId}`, {
@@ -312,6 +311,25 @@ export async function onRequest(context) {
   }
 
   try {
+    // 0. SAFE RUNTIME FIREBASE CLIENT CONFIG SCRIPT (Works with direct Cloudflare Git Deploy)
+    if (route === 'firebase-client-config.js' && request.method === 'GET') {
+      const clientConfig = {
+        apiKey: env.FIREBASE_WEB_API_KEY || '',
+        authDomain: env.FIREBASE_AUTH_DOMAIN || (env.FIREBASE_PROJECT_ID ? `${env.FIREBASE_PROJECT_ID}.firebaseapp.com` : ''),
+        projectId: env.FIREBASE_PROJECT_ID || '',
+        messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || '',
+        appId: env.FIREBASE_APP_ID || '',
+      };
+      return new Response(`window.__RT_FIREBASE_CONFIG__ = ${JSON.stringify(clientConfig)};`, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/javascript; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+
     // 1. ZERO-SECRET WHATSAPP REDIRECT (Security #3)
     if (route === 'whatsapp-support' && request.method === 'GET') {
       const msg = cleanPlainMessage(
