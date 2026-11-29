@@ -1,7 +1,12 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Enforces all 12 applicable security rules at the edge + serves safe runtime client config.
+ * Enforces all 12 applicable security rules at the edge:
+ * - Zero personal numbers / UPI IDs / emails in frontend code
+ * - Server-recomputed pricing (900 + 18% GST) & integer quantity lock (1..50)
+ * - Auto-amount UPI deep-link & Desktop QR generator
+ * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
+ * - Tamper-proof 6-month server-locked warranty & lifetime archive
  */
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -31,9 +36,9 @@ function sanitizeText(input, maxLen = 140) {
     .slice(0, maxLen);
 }
 
-function cleanPlainMessage(input, maxLen = 300) {
+function cleanPlainMessage(input, maxLen = 600) {
   if (typeof input !== 'string') return '';
-  return input.replace(/[\x00-\x1F\x7F]/g, ' ').trim().slice(0, maxLen);
+  return input.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, ' ').trim().slice(0, maxLen);
 }
 
 function addExactSixMonthsUTC(timestampMs) {
@@ -200,6 +205,19 @@ async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
   return res.ok;
 }
 
+async function fsCreateDocStrict(env, token, collectionPath, docId, payload) {
+  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionPath}?documentId=${encodeURIComponent(docId)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields: toFirestoreFields(payload) }),
+  });
+  return res.ok;
+}
+
 async function fsListCollection(env, token, collectionName, limit = 100) {
   const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionName}?pageSize=${limit}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
@@ -293,6 +311,49 @@ async function getStoreSettings(env, token) {
   };
 }
 
+async function computeServerOrderQuote(env, token, store, quantity, couponCode, consumeCoupon = false) {
+  let discountAmount = 0;
+  if (couponCode) {
+    const couponDoc = await fsGetDoc(env, token, `coupons/${couponCode}`);
+    if (couponDoc && couponDoc.active === true && Number(couponDoc.usesLeft || 0) > 0) {
+      const candidateDiscount = Math.min(Number(couponDoc.flatDiscount || 0), store.basePrice * quantity);
+      if (consumeCoupon) {
+        const locked = await fsSetDoc(
+          env,
+          token,
+          `coupons/${couponCode}`,
+          {
+            code: couponDoc.code,
+            flatDiscount: Number(couponDoc.flatDiscount),
+            usesLeft: Number(couponDoc.usesLeft) - 1,
+            active: Number(couponDoc.usesLeft) - 1 > 0,
+            createdAtMs: Number(couponDoc.createdAtMs || Date.now()),
+          },
+          couponDoc._updateTime
+        );
+        if (locked) discountAmount = candidateDiscount;
+      } else {
+        discountAmount = candidateDiscount;
+      }
+    }
+  }
+
+  const taxableSubtotal = Math.max(0, store.basePrice * quantity - discountAmount);
+  const gstAmount = Math.round((taxableSubtotal * store.gstPercent) / 100);
+  const shipping = Number(store.shippingCharge || 0);
+  const grandTotal = taxableSubtotal + gstAmount + shipping;
+
+  return {
+    unitPrice: store.basePrice,
+    discountAmount,
+    taxableSubtotal,
+    gstPercent: store.gstPercent,
+    gstAmount,
+    shipping,
+    grandTotal,
+  };
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -311,7 +372,7 @@ export async function onRequest(context) {
   }
 
   try {
-    // 0. SAFE RUNTIME FIREBASE CLIENT CONFIG SCRIPT (Works with direct Cloudflare Git Deploy)
+    // 0. SAFE RUNTIME FIREBASE CLIENT CONFIG SCRIPT (Secrets stay in Cloudflare)
     if (route === 'firebase-client-config.js' && request.method === 'GET') {
       const clientConfig = {
         apiKey: env.FIREBASE_WEB_API_KEY || '',
@@ -330,11 +391,11 @@ export async function onRequest(context) {
       });
     }
 
-    // 1. ZERO-SECRET WHATSAPP REDIRECT (Security #3)
+    // 1. ZERO-SECRET WHATSAPP REDIRECT (Security #3 — Owner WhatsApp stays in Cloudflare Secrets)
     if (route === 'whatsapp-support' && request.method === 'GET') {
       const msg = cleanPlainMessage(
         url.searchParams.get('text') || 'Hello AGNI VOLT ELECTRONIC, I need help with Royal Tank.',
-        300
+        600
       );
       const waNumber = String(env.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
       if (!waNumber) return jsonResponse({ error: 'Support channel unavailable' }, 503);
@@ -355,7 +416,58 @@ export async function onRequest(context) {
       });
     }
 
-    // 3. SERVER-SIDE E-COMMERCE ORDER + TAMPER-PROOF 6-MONTH WARRANTY
+    // 3. SERVER-COMPUTED UPI PAYMENT INTENT (Auto-Amount Deep Link + Desktop QR)
+    if (route === 'upi-intent' && request.method === 'POST') {
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'upi_intent', 25, 15 * 60 * 1000);
+      if (!allowed) {
+        return jsonResponse({ error: 'Too many payment requests. Please wait 15 minutes.' }, 429);
+      }
+
+      const body = await request.json();
+      const quantity = Number(body.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        return jsonResponse({ error: 'Quantity must be between 1 and 50.' }, 400);
+      }
+
+      const customerName = sanitizeText(body.customerName || 'Customer', 60);
+      const couponCode = sanitizeText(body.couponCode || '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+      const store = await getStoreSettings(env, token);
+      if (store.stockStatus === 'OUT_OF_STOCK') {
+        return jsonResponse({ error: 'Product is currently out of stock.' }, 400);
+      }
+
+      const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, false);
+
+      // Read UPI ID strictly from Cloudflare Secret (Zero hardcoded personal info in frontend)
+      const fallbackUpi = env.SUPPORT_WHATSAPP ? `${String(env.SUPPORT_WHATSAPP).replace(/\D/g, '')}@naviaxis` : '';
+      const merchantUpi = String(env.MERCHANT_UPI_ID || fallbackUpi).trim();
+      if (!merchantUpi || !merchantUpi.includes('@')) {
+        return jsonResponse({ error: 'UPI payment gateway not configured on server.' }, 503);
+      }
+
+      const refNote = `RoyalTank x${quantity} (${customerName.slice(0, 18)})`;
+      const amountFixed = Number(quote.grandTotal).toFixed(2);
+      const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpi)}&pn=${encodeURIComponent('AGNI VOLT ELECTRONIC')}&am=${encodeURIComponent(amountFixed)}&cu=INR&tn=${encodeURIComponent(refNote)}`;
+      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(upiDeepLink)}`;
+
+      const [upiUser, upiBank] = merchantUpi.split('@');
+      const maskedUpi = upiUser.length > 4
+        ? `${upiUser.slice(0, 4)}****${upiUser.slice(-2)}@${upiBank}`
+        : `****@${upiBank}`;
+
+      return jsonResponse({
+        ok: true,
+        serverNowMs: Date.now(),
+        quote,
+        upiDeepLink,
+        qrCodeUrl,
+        maskedUpi,
+        merchantName: 'AGNI VOLT ELECTRONIC',
+      });
+    }
+
+    // 4. SERVER-SIDE E-COMMERCE ORDER + ANTI-UTR-REPLAY + TAMPER-PROOF 6-MONTH WARRANTY
     if (route === 'create-order' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'create_order', 10, 15 * 60 * 1000);
       if (!allowed) {
@@ -374,9 +486,17 @@ export async function onRequest(context) {
       const pincode = String(body.pincode || '').replace(/\D/g, '');
       const paymentMode = body.paymentMode === 'ONLINE_UPI' ? 'ONLINE_UPI' : 'COD';
       const couponCode = sanitizeText(body.couponCode || '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const utrNumber = String(body.utrNumber || '').replace(/\D/g, '');
 
       if (customerName.length < 2 || phone.length !== 10 || address.length < 6 || pincode.length !== 6) {
         return jsonResponse({ error: 'Please provide valid Name, 10-digit Mobile, Address, and 6-digit Pincode.' }, 400);
+      }
+
+      // Security #6: Strict 12-Digit UTR Validation & Anti-Replay Lock for Online UPI
+      if (paymentMode === 'ONLINE_UPI') {
+        if (!/^[0-9]{12}$/.test(utrNumber)) {
+          return jsonResponse({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' }, 400);
+        }
       }
 
       const store = await getStoreSettings(env, token);
@@ -384,43 +504,30 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Product is currently out of stock.' }, 400);
       }
 
-      // Security #7: Atomic Coupon Redemption (Prevents replay & race condition)
-      let discountAmount = 0;
-      if (couponCode) {
-        const couponDoc = await fsGetDoc(env, token, `coupons/${couponCode}`);
-        if (couponDoc && couponDoc.active === true && Number(couponDoc.usesLeft || 0) > 0) {
-          const locked = await fsSetDoc(
-            env,
-            token,
-            `coupons/${couponCode}`,
-            {
-              code: couponDoc.code,
-              flatDiscount: Number(couponDoc.flatDiscount),
-              usesLeft: Number(couponDoc.usesLeft) - 1,
-              active: Number(couponDoc.usesLeft) - 1 > 0,
-              createdAtMs: Number(couponDoc.createdAtMs || Date.now()),
-            },
-            couponDoc._updateTime
-          );
-          if (locked) {
-            discountAmount = Math.min(Number(couponDoc.flatDiscount || 0), store.basePrice * quantity);
-          }
+      const invoiceId = generateSecureId('AVE');
+      const serialNo = generateSecureId('RT');
+      const serverCreatedAtMs = Date.now();
+
+      // Lock UTR permanently so no hacker can reuse the same UTR for a second free order
+      if (paymentMode === 'ONLINE_UPI') {
+        const utrLocked = await fsCreateDocStrict(env, token, 'used_utrs', utrNumber, {
+          utrNumber,
+          invoiceId,
+          serialNo,
+          submittedAtMs: serverCreatedAtMs,
+        });
+        if (!utrLocked) {
+          return jsonResponse({ error: 'This 12-digit UTR number has already been used on another order.' }, 409);
         }
       }
 
-      // Security #4: Server-Recomputed Price + 18% GST
-      const taxableSubtotal = Math.max(0, store.basePrice * quantity - discountAmount);
-      const gstAmount = Math.round((taxableSubtotal * store.gstPercent) / 100);
-      const shipping = Number(store.shippingCharge || 0);
-      const grandTotal = taxableSubtotal + gstAmount + shipping;
-
-      // Security #14: Server-Locked 6-Month Warranty Timestamps (No login required)
-      const serverCreatedAtMs = Date.now();
+      const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, true);
       const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
-
-      const invoiceId = generateSecureId('AVE');
-      const serialNo = generateSecureId('RT');
       const qrVerifyToken = await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', `${serialNo}:${serverCreatedAtMs}`);
+
+      const paymentStatus = paymentMode === 'ONLINE_UPI'
+        ? 'UTR_SUBMITTED_VERIFYING'
+        : 'PENDING_VERIFICATION';
 
       const orderRecord = {
         invoiceId,
@@ -431,15 +538,16 @@ export async function onRequest(context) {
         address,
         pincode,
         quantity,
-        unitPrice: store.basePrice,
-        discountAmount,
-        taxableSubtotal,
-        gstPercent: store.gstPercent,
-        gstAmount,
-        shipping,
-        grandTotal,
+        unitPrice: quote.unitPrice,
+        discountAmount: quote.discountAmount,
+        taxableSubtotal: quote.taxableSubtotal,
+        gstPercent: quote.gstPercent,
+        gstAmount: quote.gstAmount,
+        shipping: quote.shipping,
+        grandTotal: quote.grandTotal,
         paymentMode,
-        paymentStatus: 'PENDING_VERIFICATION',
+        utrNumber: paymentMode === 'ONLINE_UPI' ? utrNumber : '',
+        paymentStatus,
         orderStatus: 'ORDER_PLACED',
         sourceChannel: 'DIRECT_STORE',
         createdAtMs: serverCreatedAtMs,
@@ -454,13 +562,15 @@ export async function onRequest(context) {
         phoneHash: await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', phone),
         productName: store.productName,
         quantity,
-        unitPrice: store.basePrice,
-        discountAmount,
-        taxableSubtotal,
-        gstPercent: store.gstPercent,
-        gstAmount,
-        shipping,
-        grandTotal,
+        unitPrice: quote.unitPrice,
+        discountAmount: quote.discountAmount,
+        taxableSubtotal: quote.taxableSubtotal,
+        gstPercent: quote.gstPercent,
+        gstAmount: quote.gstAmount,
+        shipping: quote.shipping,
+        grandTotal: quote.grandTotal,
+        paymentMode,
+        utrNumber: paymentMode === 'ONLINE_UPI' ? utrNumber : '',
         warrantyMonths: 6,
         sourceChannel: 'DIRECT_STORE',
         createdAtMs: serverCreatedAtMs,
@@ -474,22 +584,37 @@ export async function onRequest(context) {
       await fsSetDoc(env, token, `orders/${invoiceId}`, orderRecord);
       await fsSetDoc(env, token, `warranties/${serialNo}`, warrantyRecord);
 
+      // Build safe pre-filled WhatsApp confirmation URL (Owner number never exposed in HTML)
+      const waSummary = [
+        `NEW ORDER - ROYAL TANK (AGNI VOLT ELECTRONIC)`,
+        `Name: ${customerName}`,
+        `Mobile: ${phone}`,
+        `Address: ${address} - ${pincode}`,
+        `Product: Royal Tank Water Stopper x${quantity}`,
+        `Amount: Rs.${quote.grandTotal} (Incl. ${quote.gstPercent}% GST)`,
+        paymentMode === 'ONLINE_UPI' ? `Payment: ONLINE UPI (UTR: ${utrNumber})` : `Payment: Cash on Delivery (COD)`,
+        `Invoice ID: ${invoiceId}`,
+        `Serial No: ${serialNo}`,
+      ].join('\n');
+
+      const whatsappOrderUrl = `/api/whatsapp-support?text=${encodeURIComponent(waSummary)}`;
+
       return jsonResponse({
         ok: true,
         serverNowMs: serverCreatedAtMs,
+        whatsappOrderUrl,
         invoice: {
           ...warrantyRecord,
           address,
           pincode,
           gstin: store.gstin,
           companyName: store.companyName,
-          paymentMode,
-          paymentStatus: orderRecord.paymentStatus,
+          paymentStatus,
         },
       });
     }
 
-    // 4. ANTI-IDOR & RATE-LIMITED WARRANTY VERIFICATION (Security #2 & #9)
+    // 5. ANTI-IDOR & RATE-LIMITED WARRANTY VERIFICATION (Security #2 & #9)
     if (route === 'verify-warranty' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'verify_warranty', 15, 15 * 60 * 1000);
       if (!allowed) {
@@ -538,6 +663,8 @@ export async function onRequest(context) {
           gstAmount: doc.gstAmount,
           shipping: doc.shipping || 0,
           grandTotal: doc.grandTotal,
+          paymentMode: doc.paymentMode || 'DIRECT',
+          utrNumber: doc.utrNumber || '',
           warrantyMonths: doc.warrantyMonths,
           createdAtMs: doc.createdAtMs,
           expiryAtMs: doc.expiryAtMs,
@@ -548,7 +675,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 5. SIGNED PAYMENT WEBHOOK (Security #6)
+    // 6. SIGNED PAYMENT WEBHOOK (Security #6)
     if (route === 'payment-webhook' && request.method === 'POST') {
       const signature = request.headers.get('X-Webhook-Signature') || '';
       const rawBody = await request.text();
@@ -574,7 +701,7 @@ export async function onRequest(context) {
       return jsonResponse({ ok: true });
     }
 
-    // 6. SAVE PUSH NOTIFICATION SUBSCRIBER TOKEN
+    // 7. SAVE PUSH NOTIFICATION SUBSCRIBER TOKEN
     if (route === 'register-push' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'register_push', 10, 15 * 60 * 1000);
       if (!allowed) return jsonResponse({ error: 'Rate limit exceeded' }, 429);
@@ -698,6 +825,8 @@ export async function onRequest(context) {
           gstAmount,
           shipping,
           grandTotal,
+          paymentMode: channel,
+          utrNumber: '',
           warrantyMonths: 6,
           sourceChannel: channel,
           createdAtMs: serverCreatedAtMs,
@@ -727,7 +856,7 @@ export async function onRequest(context) {
         if (!order) return jsonResponse({ error: 'Order not found' }, 404);
 
         const allowedOrderStatuses = ['ORDER_PLACED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
-        const allowedPayStatuses = ['PENDING_VERIFICATION', 'PAID_VERIFIED', 'REFUNDED'];
+        const allowedPayStatuses = ['PENDING_VERIFICATION', 'UTR_SUBMITTED_VERIFYING', 'PAID_VERIFIED', 'REFUNDED'];
 
         const updated = {
           ...order,
