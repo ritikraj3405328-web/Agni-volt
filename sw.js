@@ -1,20 +1,15 @@
 /**
  * AGNI VOLT ELECTRONIC — Royal Tank
- * Offline Multi-Page PWA & Two-Way Push Notification Service Worker
+ * Offline Multi-Page PWA & Two-Way Push Notification Service Worker (v2)
  */
 
-const CACHE_NAME = 'royal-tank-crystal-v1';
+const CACHE_NAME = 'royal-tank-crystal-v2';
 const APP_SHELL_URLS = [
   '/',
-  '/index.html',
   '/warranty',
-  '/warranty.html',
   '/tools',
-  '/tools.html',
   '/apps',
-  '/apps.html',
   '/admin',
-  '/admin.html',
   '/manifest.json',
   '/assets/css/crystal-theme.css',
   '/assets/js/secure-client.js',
@@ -39,31 +34,30 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
 
-  // Never cache /api/* calls so server timestamps, pricing & security checks remain real-time
-  if (reqUrl.pathname.startsWith('/api/')) {
-    return;
-  }
-
-  if (event.request.method !== 'GET') {
+  if (reqUrl.pathname.startsWith('/api/') || event.request.method !== 'GET') {
     return;
   }
 
   event.respondWith(
     fetch(event.request)
       .then((networkRes) => {
-        if (networkRes && networkRes.status === 200 && reqUrl.origin === self.location.origin) {
+        if (
+          networkRes &&
+          networkRes.status === 200 &&
+          !networkRes.redirected &&
+          reqUrl.origin === self.location.origin
+        ) {
           const copy = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return networkRes;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('/index.html'))
+        caches.match(event.request).then((cached) => cached || caches.match('/'))
       )
   );
 });
 
-// Two-Way Push Notification Listener (Customer + Admin)
 self.addEventListener('push', (event) => {
   let payload = {
     title: 'Royal Tank — AGNI VOLT ELECTRONIC',
