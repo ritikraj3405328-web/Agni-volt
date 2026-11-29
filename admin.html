@@ -455,7 +455,8 @@
   <script>
     (() => {
       const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
-      let currentIdToken = '';
+      const TOKEN_STORE_KEY = 'rt_admin_session_token_v1';
+      let currentIdToken = sessionStorage.getItem(TOKEN_STORE_KEY) || '';
       let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [] };
 
       function showToast(msg) {
@@ -463,7 +464,7 @@
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(el._timer);
-        el._timer = setTimeout(() => el.classList.remove('show'), 3500);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3600);
       }
 
       function showAuthError(msg) {
@@ -478,11 +479,22 @@
         showToast(msg);
       }
 
-      // Initialize Firebase Auth from Cloudflare Secret Runtime Config
+      function openWorkspaceUI() {
+        document.getElementById('admin-login-gate').style.display = 'none';
+        document.getElementById('admin-workspace').style.display = 'flex';
+        document.getElementById('btn-admin-logout').style.display = 'inline-flex';
+      }
+
+      function lockWorkspaceUI() {
+        currentIdToken = '';
+        sessionStorage.removeItem(TOKEN_STORE_KEY);
+        document.getElementById('admin-login-gate').style.display = 'block';
+        document.getElementById('admin-workspace').style.display = 'none';
+        document.getElementById('btn-admin-logout').style.display = 'none';
+      }
+
       if (window.__RT_FIREBASE_CONFIG__ && window.__RT_FIREBASE_CONFIG__.apiKey && !firebase.apps.length) {
         firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
-      } else if (!window.__RT_FIREBASE_CONFIG__ || !window.__RT_FIREBASE_CONFIG__.apiKey) {
-        showAuthError('Cloudflare Secret FIREBASE_WEB_API_KEY missing or empty. Check Cloudflare Pages Settings.');
       }
 
       async function adminApi(subRoute, options = {}) {
@@ -505,35 +517,36 @@
         });
       });
 
-      // Auth State & Mobile Redirect Result Listener
+      // Restore existing session token if valid
+      if (currentIdToken) {
+        loadAdminDashboard()
+          .then(() => openWorkspaceUI())
+          .catch(() => lockWorkspaceUI());
+      }
+
+      // Firebase Google Auth State Listener
       if (firebase.apps.length) {
         firebase.auth().getRedirectResult().catch((err) => {
           if (err && err.message) showAuthError(err.message);
         });
 
         firebase.auth().onAuthStateChanged(async (user) => {
-          if (!user) {
-            currentIdToken = '';
-            document.getElementById('admin-login-gate').style.display = 'block';
-            document.getElementById('admin-workspace').style.display = 'none';
-            document.getElementById('btn-admin-logout').style.display = 'none';
-            return;
-          }
+          if (!user) return;
           try {
             showAuthError('');
             currentIdToken = await user.getIdToken(true);
+            sessionStorage.setItem(TOKEN_STORE_KEY, currentIdToken);
             await loadAdminDashboard();
-            document.getElementById('admin-login-gate').style.display = 'none';
-            document.getElementById('admin-workspace').style.display = 'flex';
-            document.getElementById('btn-admin-logout').style.display = 'inline-flex';
+            openWorkspaceUI();
           } catch (err) {
             showAuthError(err.message || 'Access denied: Email does not match ADMIN_EMAIL in Cloudflare Secrets.');
+            lockWorkspaceUI();
             await firebase.auth().signOut();
           }
         });
       }
 
-      // Google Sign-In with Automatic Mobile Redirect Fallback
+      // 1. Google Sign-In Button
       document.getElementById('btn-google-admin').addEventListener('click', async () => {
         if (!firebase.apps.length) {
           showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
@@ -563,7 +576,7 @@
               showAuthError(redirErr.message || 'Google Redirect Sign-In failed.');
             }
           } else {
-            showAuthError(err.message || 'Google Sign-In failed. Check Authorized Domains in Firebase.');
+            showAuthError(err.message || 'Google Sign-In failed. Add agni-volt.pages.dev in Firebase Authorized Domains.');
           }
         } finally {
           btn.disabled = false;
@@ -571,24 +584,29 @@
         }
       });
 
-      // Email & Password Sign-In
+      // 2. Direct Server-Side Email & Password Login (Works without mobile iframes)
       document.getElementById('admin-email-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!firebase.apps.length) {
-          showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
-          return;
-        }
         showAuthError('');
         const btn = document.getElementById('btn-email-login');
         btn.disabled = true;
-        btn.textContent = 'Verifying Credentials...';
+        btn.textContent = 'Verifying on Server...';
 
         const email = document.getElementById('adm-email').value.trim();
-        const pass = document.getElementById('adm-pass').value;
+        const password = document.getElementById('adm-pass').value;
         try {
-          await firebase.auth().signInWithEmailAndPassword(email, pass);
+          const authRes = await apiRequest('admin-login', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+          });
+          currentIdToken = authRes.idToken;
+          sessionStorage.setItem(TOKEN_STORE_KEY, currentIdToken);
+          await loadAdminDashboard();
+          openWorkspaceUI();
+          showToast('✔ Admin HQ Unlocked!');
         } catch (err) {
           showAuthError(err.message || 'Invalid Admin Email or Password.');
+          lockWorkspaceUI();
         } finally {
           btn.disabled = false;
           btn.textContent = 'Unlock Admin Control Center →';
@@ -596,7 +614,9 @@
       });
 
       document.getElementById('btn-admin-logout').addEventListener('click', async () => {
-        if (firebase.apps.length) await firebase.auth().signOut();
+        lockWorkspaceUI();
+        if (firebase.apps.length) await firebase.auth().signOut().catch(() => {});
+        showToast('Signed out of Admin HQ.');
       });
 
       async function loadAdminDashboard() {
