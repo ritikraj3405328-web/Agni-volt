@@ -259,7 +259,7 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
-// Security #1 & #8: Server-Side Admin Verification + Auto-Sync Admin Registry
+// Security #1 & #8: Server-Side Admin Verification (Supports both Google & Console-Created Admin Email)
 async function verifyAdminRequest(request, env, token) {
   const authHeader = request.headers.get('Authorization') || '';
   if (!authHeader.startsWith('Bearer ') || !env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
@@ -279,12 +279,14 @@ async function verifyAdminRequest(request, env, token) {
   if (!verifyRes.ok) return null;
   const verifyData = await verifyRes.json();
   const user = verifyData.users && verifyData.users[0];
-  if (!user || !user.email || !user.emailVerified || !user.localId) return null;
+  if (!user || !user.email || !user.localId) return null;
 
+  // Strictly match against Cloudflare Secret ADMIN_EMAIL
   if (user.email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
     return null;
   }
 
+  // Ensure admin_registry/{uid} exists so Firestore rules also recognize this verified admin
   const regDoc = await fsGetDoc(env, token, `admin_registry/${user.localId}`);
   if (!regDoc) {
     await fsSetDoc(env, token, `admin_registry/${user.localId}`, {
@@ -439,7 +441,6 @@ export async function onRequest(context) {
 
       const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, false);
 
-      // Read UPI ID strictly from Cloudflare Secret (Zero hardcoded personal info in frontend)
       const fallbackUpi = env.SUPPORT_WHATSAPP ? `${String(env.SUPPORT_WHATSAPP).replace(/\D/g, '')}@naviaxis` : '';
       const merchantUpi = String(env.MERCHANT_UPI_ID || fallbackUpi).trim();
       if (!merchantUpi || !merchantUpi.includes('@')) {
@@ -492,7 +493,6 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Please provide valid Name, 10-digit Mobile, Address, and 6-digit Pincode.' }, 400);
       }
 
-      // Security #6: Strict 12-Digit UTR Validation & Anti-Replay Lock for Online UPI
       if (paymentMode === 'ONLINE_UPI') {
         if (!/^[0-9]{12}$/.test(utrNumber)) {
           return jsonResponse({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' }, 400);
@@ -508,7 +508,6 @@ export async function onRequest(context) {
       const serialNo = generateSecureId('RT');
       const serverCreatedAtMs = Date.now();
 
-      // Lock UTR permanently so no hacker can reuse the same UTR for a second free order
       if (paymentMode === 'ONLINE_UPI') {
         const utrLocked = await fsCreateDocStrict(env, token, 'used_utrs', utrNumber, {
           utrNumber,
@@ -584,7 +583,6 @@ export async function onRequest(context) {
       await fsSetDoc(env, token, `orders/${invoiceId}`, orderRecord);
       await fsSetDoc(env, token, `warranties/${serialNo}`, warrantyRecord);
 
-      // Build safe pre-filled WhatsApp confirmation URL (Owner number never exposed in HTML)
       const waSummary = [
         `NEW ORDER - ROYAL TANK (AGNI VOLT ELECTRONIC)`,
         `Name: ${customerName}`,
