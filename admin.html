@@ -99,6 +99,17 @@
       padding: 10px;
       text-align: center;
     }
+    .auth-status-banner {
+      display: none;
+      background: #FEF2F2;
+      border: 1px solid #FCA5A5;
+      color: #991B1B;
+      border-radius: 13px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
   </style>
 </head>
 <body>
@@ -143,6 +154,8 @@
       <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
         Sign in with your verified AGNI VOLT ELECTRONIC Admin account. All API mutations are cryptographically verified on Cloudflare Edge against Cloudflare Secrets.
       </p>
+
+      <div id="auth-error-box" class="auth-status-banner" role="alert"></div>
 
       <div style="display:flex;flex-direction:column;gap:11px;">
         <button type="button" id="btn-google-admin" class="btn-cinematic" style="width:100%;">
@@ -288,7 +301,7 @@
       <!-- TAB 3: E-COMMERCE ORDERS & DISPATCH MANAGER -->
       <section id="pane-orders" class="crystal-card admin-pane">
         <div class="section-kicker"><span>🚚 STORE & MARKETPLACE FULFILLMENT</span></div>
-        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">Manage Customer Orders & Payment Verification</h3>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">Manage Customer Orders & UPI UTR Verification</h3>
         <div id="admin-orders-list"></div>
       </section>
 
@@ -411,8 +424,9 @@
     </div>
   </main>
 
+  <!-- Public 4-Tab Bottom Navigation (Admin Panel Hidden from Public UI) -->
   <nav class="bottom-nav no-print" aria-label="Main Navigation">
-    <div class="bottom-nav-inner">
+    <div class="bottom-nav-inner" style="grid-template-columns: repeat(4, 1fr);">
       <a href="/" class="nav-item">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         <span>Store</span>
@@ -428,10 +442,6 @@
       <a href="/apps" class="nav-item">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Our Apps</span>
-      </a>
-      <a href="/admin" class="nav-item active">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Admin HQ</span>
       </a>
     </div>
   </nav>
@@ -453,12 +463,26 @@
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(el._timer);
-        el._timer = setTimeout(() => el.classList.remove('show'), 3300);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3500);
+      }
+
+      function showAuthError(msg) {
+        const box = document.getElementById('auth-error-box');
+        if (!msg) {
+          box.style.display = 'none';
+          box.textContent = '';
+          return;
+        }
+        box.style.display = 'block';
+        box.textContent = msg;
+        showToast(msg);
       }
 
       // Initialize Firebase Auth from Cloudflare Secret Runtime Config
       if (window.__RT_FIREBASE_CONFIG__ && window.__RT_FIREBASE_CONFIG__.apiKey && !firebase.apps.length) {
         firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
+      } else if (!window.__RT_FIREBASE_CONFIG__ || !window.__RT_FIREBASE_CONFIG__.apiKey) {
+        showAuthError('Cloudflare Secret FIREBASE_WEB_API_KEY missing or empty. Check Cloudflare Pages Settings.');
       }
 
       async function adminApi(subRoute, options = {}) {
@@ -481,8 +505,12 @@
         });
       });
 
-      // Auth State Listener
+      // Auth State & Mobile Redirect Result Listener
       if (firebase.apps.length) {
+        firebase.auth().getRedirectResult().catch((err) => {
+          if (err && err.message) showAuthError(err.message);
+        });
+
         firebase.auth().onAuthStateChanged(async (user) => {
           if (!user) {
             currentIdToken = '';
@@ -492,43 +520,78 @@
             return;
           }
           try {
+            showAuthError('');
             currentIdToken = await user.getIdToken(true);
             await loadAdminDashboard();
             document.getElementById('admin-login-gate').style.display = 'none';
             document.getElementById('admin-workspace').style.display = 'flex';
             document.getElementById('btn-admin-logout').style.display = 'inline-flex';
           } catch (err) {
-            showToast(err.message || 'Access denied: Not an authorized Admin.');
+            showAuthError(err.message || 'Access denied: Email does not match ADMIN_EMAIL in Cloudflare Secrets.');
             await firebase.auth().signOut();
           }
         });
       }
 
+      // Google Sign-In with Automatic Mobile Redirect Fallback
       document.getElementById('btn-google-admin').addEventListener('click', async () => {
         if (!firebase.apps.length) {
-          showToast('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
+          showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
           return;
         }
+        showAuthError('');
+        const btn = document.getElementById('btn-google-admin');
+        btn.disabled = true;
+        btn.textContent = 'Opening Google Sign-In...';
+
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
         try {
-          const provider = new firebase.auth.GoogleAuthProvider();
           await firebase.auth().signInWithPopup(provider);
         } catch (err) {
-          showToast(err.message || 'Google Sign-In failed.');
+          const code = err && err.code ? err.code : '';
+          if (
+            code === 'auth/popup-blocked' ||
+            code === 'auth/popup-closed-by-user' ||
+            code === 'auth/operation-not-supported-in-this-environment'
+          ) {
+            try {
+              await firebase.auth().signInWithRedirect(provider);
+              return;
+            } catch (redirErr) {
+              showAuthError(redirErr.message || 'Google Redirect Sign-In failed.');
+            }
+          } else {
+            showAuthError(err.message || 'Google Sign-In failed. Check Authorized Domains in Firebase.');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '🔐 Continue with Verified Admin Google Account';
         }
       });
 
+      // Email & Password Sign-In
       document.getElementById('admin-email-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!firebase.apps.length) {
-          showToast('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
+          showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
           return;
         }
+        showAuthError('');
+        const btn = document.getElementById('btn-email-login');
+        btn.disabled = true;
+        btn.textContent = 'Verifying Credentials...';
+
         const email = document.getElementById('adm-email').value.trim();
         const pass = document.getElementById('adm-pass').value;
         try {
           await firebase.auth().signInWithEmailAndPassword(email, pass);
         } catch (err) {
-          showToast(err.message || 'Invalid Admin credentials.');
+          showAuthError(err.message || 'Invalid Admin Email or Password.');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Unlock Admin Control Center →';
         }
       });
 
@@ -675,6 +738,7 @@
                 <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(o.invoiceId)}</span>
                 <span class="pill-tag ${o.paymentStatus === 'PAID_VERIFIED' ? 'pill-green' : 'pill-amber'}">${escapeHTML(o.paymentStatus || 'PENDING')}</span>
                 <span class="pill-tag pill-blue">${escapeHTML(o.orderStatus || 'ORDER_PLACED')}</span>
+                ${o.utrNumber ? `<span class="pill-tag pill-green mono">UTR: ${escapeHTML(o.utrNumber)}</span>` : ''}
               </div>
               <div style="font-size:13px;font-weight:700;margin-top:4px;">
                 ${escapeHTML(o.customerName)} • ${escapeHTML(o.phone || ('XXXXXX' + o.phoneLast4))} • Qty ${escapeHTML(String(o.quantity))} = ₹${Number(o.grandTotal).toLocaleString('en-IN')}
@@ -690,7 +754,7 @@
                 ).join('')}
               </select>
               <select class="crystal-select" style="padding:7px 10px;font-size:12px;width:auto;" data-pay-status="${escapeHTML(o.invoiceId)}">
-                ${['PENDING_VERIFICATION', 'PAID_VERIFIED', 'REFUNDED'].map((ps) =>
+                ${['PENDING_VERIFICATION', 'UTR_SUBMITTED_VERIFYING', 'PAID_VERIFIED', 'REFUNDED'].map((ps) =>
                   `<option value="${ps}" ${o.paymentStatus === ps ? 'selected' : ''}>${ps}</option>`
                 ).join('')}
               </select>
