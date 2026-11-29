@@ -1,0 +1,660 @@
+/* ==========================================================================
+   AGNI VOLT ELECTRONIC — ROYAL TANK
+   Design 2: Hydro-Luxe Crystal Edition (60fps Multi-Page Shared Stylesheet)
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+:root {
+  --bg-canvas: #F4F8FB;
+  --bg-surface: rgba(255, 255, 255, 0.88);
+  --bg-solid: #FFFFFF;
+  --bg-tint: #EBF4FA;
+  --text-primary: #0B192C;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
+  --brand-cobalt: #0284C7;
+  --brand-deep: #0369A1;
+  --brand-aqua: #06B6D4;
+  --brand-mint: #10B981;
+  --brand-amber: #F59E0B;
+  --brand-rose: #EF4444;
+  --border-crystal: rgba(14, 165, 233, 0.18);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 14px 34px -10px rgba(2, 132, 199, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+  --shadow-glow: 0 12px 28px -6px rgba(2, 132, 199, 0.42);
+  --radius-xl: 24px;
+  --radius-lg: 18px;
+  --radius-md: 13px;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 4%, rgba(56, 189, 248, 0.16), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(6, 182, 212, 0.14), transparent 38%),
+    var(--bg-canvas);
+  padding-bottom: 92px;
+  overflow-x: hidden;
+  line-height: 1.5;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ==========================================================================
+   TOP STICKY CRYSTAL HEADER & ANNOUNCEMENT BAR
+   ========================================================================== */
+
+.announcement-strip {
+  background: linear-gradient(90deg, #0B192C 0%, #0369A1 50%, #0891B2 100%);
+  color: #F0F9FF;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  text-align: center;
+  letter-spacing: 0.2px;
+}
+
+.crystal-header {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  background: rgba(244, 248, 251, 0.84);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--border-crystal);
+}
+
+.header-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.brand-emblem {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--brand-cobalt) 0%, var(--brand-aqua) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.3);
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.brand-sub {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--brand-cobalt);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 60fps Sliding Language Toggle */
+.lang-pill {
+  position: relative;
+  display: inline-flex;
+  background: #E2EEF6;
+  border-radius: 999px;
+  padding: 3px;
+  border: 1px solid var(--border-crystal);
+}
+
+.lang-pill button {
+  position: relative;
+  z-index: 2;
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 999px;
+  transition: color 0.25s var(--spring);
+}
+
+.lang-pill button.active {
+  color: #FFFFFF;
+}
+
+.lang-pill-glider {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--brand-cobalt), var(--brand-aqua));
+  box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
+  transition: transform 0.35s var(--spring);
+  z-index: 1;
+}
+
+html[data-lang="hi"] .lang-pill-glider {
+  transform: translateX(100%);
+}
+
+.icon-chip-btn {
+  border: 1px solid var(--border-crystal);
+  background: var(--bg-solid);
+  color: var(--text-primary);
+  border-radius: 12px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  transition: transform 0.2s var(--spring), box-shadow 0.2s ease;
+}
+
+.icon-chip-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   LAYOUT CONTAINER & CRYSTAL GLASS CARDS
+   ========================================================================== */
+
+.page-shell {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 15px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.crystal-card {
+  background: var(--bg-surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-crystal);
+  border-radius: var(--radius-xl);
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  animation: cardRise 0.45s var(--spring) both;
+}
+
+@keyframes cardRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.section-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--brand-cobalt);
+  background: rgba(2, 132, 199, 0.1);
+  padding: 5px 11px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand-mint);
+  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+  animation: pulseRing 1.8s infinite;
+}
+
+@keyframes pulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+  70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* ==========================================================================
+   CINEMATIC GLOWING BUTTONS (60fps Rotating Aurora Border + Light Sweep)
+   ========================================================================== */
+
+@property --glow-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spinAurora {
+  to { --glow-angle: 360deg; }
+}
+
+@keyframes diagonalShimmer {
+  0% { transform: translateX(-140%) skewX(-22deg); }
+  55%, 100% { transform: translateX(260%) skewX(-22deg); }
+}
+
+.btn-cinematic {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 16px;
+  padding: 14px 20px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  color: #FFFFFF;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(135deg, #0284C7 0%, #0EA5E9 50%, #06B6D4 100%);
+  box-shadow: var(--shadow-glow);
+  transition: transform 0.22s var(--spring), box-shadow 0.25s ease;
+  text-decoration: none;
+}
+
+.btn-cinematic::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 18px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--glow-angle),
+    #38BDF8,
+    #FFFFFF,
+    #06B6D4,
+    #0284C7,
+    #38BDF8
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: spinAurora 3.2s linear infinite;
+  z-index: -1;
+}
+
+.btn-cinematic::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.36),
+    transparent
+  );
+  animation: diagonalShimmer 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.btn-cinematic:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -6px rgba(2, 132, 199, 0.55);
+}
+
+.btn-cinematic:active {
+  transform: scale(0.96);
+}
+
+.btn-cinematic:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-emerald {
+  background: linear-gradient(135deg, #059669 0%, #10B981 55%, #06B6D4 100%);
+  box-shadow: 0 12px 26px -6px rgba(16, 185, 129, 0.42);
+}
+
+.btn-secondary-crystal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1.5px solid var(--border-crystal);
+  background: #FFFFFF;
+  color: var(--text-primary);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s var(--spring);
+  text-decoration: none;
+}
+
+.btn-secondary-crystal:active {
+  transform: scale(0.96);
+  background: var(--bg-tint);
+}
+
+/* ==========================================================================
+   60FPS SLIDING PILL TABS & FORM CONTROLS
+   ========================================================================== */
+
+.sliding-tabs {
+  position: relative;
+  display: grid;
+  background: #E2EEF6;
+  border-radius: 15px;
+  padding: 4px;
+  border: 1px solid var(--border-crystal);
+}
+
+.sliding-tabs button {
+  position: relative;
+  z-index: 2;
+  border: none;
+  background: transparent;
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 11px;
+  transition: color 0.25s var(--spring);
+}
+
+.sliding-tabs button.active {
+  color: #FFFFFF;
+}
+
+.sliding-tab-indicator {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  height: calc(100% - 8px);
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--brand-cobalt), var(--brand-aqua));
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.32);
+  transition: transform 0.38s var(--spring), width 0.38s var(--spring);
+  z-index: 1;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.crystal-input, .crystal-select, .crystal-textarea {
+  width: 100%;
+  border: 1.5px solid rgba(14, 165, 233, 0.22);
+  background: #FFFFFF;
+  color: var(--text-primary);
+  border-radius: 13px;
+  padding: 12px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.crystal-input:focus, .crystal-select:focus, .crystal-textarea:focus {
+  border-color: var(--brand-cobalt);
+  box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.12);
+}
+
+/* ==========================================================================
+   ROLLING ₹ ODOMETER PRICE DISPLAY
+   ========================================================================== */
+
+.odometer-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.odometer-value {
+  display: inline-block;
+  transition: transform 0.32s var(--spring), opacity 0.22s ease;
+}
+
+.odometer-bump {
+  transform: translateY(-4px) scale(1.04);
+}
+
+/* ==========================================================================
+   COLOURFUL BRANDED GST INVOICE (BIG COMPANY CRYSTAL THEME)
+   ========================================================================== */
+
+.invoice-sheet {
+  background: #FFFFFF;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1.5px solid rgba(2, 132, 199, 0.25);
+  box-shadow: 0 20px 45px -12px rgba(2, 132, 199, 0.22);
+}
+
+.invoice-banner {
+  background: linear-gradient(135deg, #0B192C 0%, #0284C7 55%, #06B6D4 100%);
+  color: #FFFFFF;
+  padding: 20px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.invoice-badge-pill {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(8px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+}
+
+.invoice-body {
+  padding: 18px;
+}
+
+.invoice-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.invoice-box {
+  background: #F4F9FD;
+  border: 1px solid rgba(2, 132, 199, 0.15);
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 12.5px;
+}
+
+.invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin: 12px 0;
+}
+
+.invoice-table th {
+  background: #E0F2FE;
+  color: #0369A1;
+  text-align: left;
+  padding: 9px 10px;
+  font-weight: 800;
+}
+
+.invoice-table td {
+  padding: 10px;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.invoice-total-strip {
+  background: linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 100%);
+  border: 1px solid rgba(2, 132, 199, 0.25);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 800;
+  color: #0B192C;
+}
+
+/* ==========================================================================
+   MULTI-PAGE BOTTOM NAVIGATION BAR (NATIVE BACK-BUTTON FRIENDLY)
+   ========================================================================== */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 950;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border-crystal);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+}
+
+.bottom-nav-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 2px;
+  border-radius: 13px;
+  text-decoration: none;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  transition: all 0.25s var(--spring);
+}
+
+.nav-item svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s var(--spring);
+}
+
+.nav-item.active {
+  color: var(--brand-cobalt);
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.nav-item.active svg {
+  transform: translateY(-1px) scale(1.08);
+}
+
+/* ==========================================================================
+   TOAST ALERTS & PRINT STYLES
+   ========================================================================== */
+
+.rt-toast {
+  position: fixed;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  background: #0B192C;
+  color: #FFFFFF;
+  padding: 11px 18px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  box-shadow: 0 14px 30px rgba(11, 25, 44, 0.28);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s var(--spring);
+  max-width: 92vw;
+  text-align: center;
+}
+
+.rt-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+@media print {
+  body { background: #FFFFFF; padding: 0; }
+  .announcement-strip, .crystal-header, .bottom-nav, .no-print { display: none !important; }
+  .invoice-sheet { box-shadow: none; border: 1px solid #CBD5E1; }
+}
