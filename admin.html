@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en" data-lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Master Admin HQ | Royal Tank — AGNI VOLT ELECTRONIC</title>
+  <meta name="theme-color" content="#0B192C" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/assets/css/crystal-theme.css" />
+  <style>
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+    }
+    .kpi-tile {
+      background: linear-gradient(145deg, #0B192C 0%, #102A43 100%);
+      color: #FFFFFF;
+      border-radius: 17px;
+      padding: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .kpi-tile .kpi-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #94A3B8;
+      letter-spacing: 0.5px;
+    }
+    .kpi-tile .kpi-val {
+      font-size: 21px;
+      font-weight: 800;
+      color: #38BDF8;
+      margin-top: 4px;
+    }
+    .admin-nav-scroll {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .admin-nav-scroll::-webkit-scrollbar { display: none; }
+    .admin-tab-btn {
+      border: 1px solid var(--border-crystal);
+      background: #FFFFFF;
+      color: var(--text-secondary);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.22s var(--spring);
+    }
+    .admin-tab-btn.active {
+      background: linear-gradient(135deg, #0284C7, #06B6D4);
+      color: #FFFFFF;
+      border-color: transparent;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.3);
+    }
+    .admin-pane { display: none; }
+    .admin-pane.active { display: block; animation: cardRise 0.35s var(--spring) both; }
+    .data-row-card {
+      background: #FFFFFF;
+      border: 1px solid var(--border-crystal);
+      border-radius: 16px;
+      padding: 13px 14px;
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill-tag {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+    .pill-green { background: #DCFCE7; color: #15803D; }
+    .pill-amber { background: #FEF3C7; color: #B45309; }
+    .pill-red { background: #FEE2E2; color: #B91C1C; }
+    .pill-blue { background: #E0F2FE; color: #0369A1; }
+    .bulk-qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .qr-sticker {
+      background: #FFFFFF;
+      border: 1.5px dashed #0284C7;
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="rt-toast" class="rt-toast" role="status" aria-live="polite"></div>
+
+  <div class="announcement-strip">
+    AGNI VOLT ELECTRONIC • Server-Verified Master Admin HQ
+  </div>
+
+  <header class="crystal-header no-print">
+    <div class="header-inner">
+      <a href="/" class="brand-lockup">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Master Admin HQ</div>
+          <div class="brand-sub">ROYAL TANK • AGNI VOLT</div>
+        </div>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" id="btn-admin-logout" class="icon-chip-btn" style="display:none;color:#B91C1C;">
+          Sign Out
+        </button>
+        <a href="/" class="icon-chip-btn">← Store</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- =====================================================================
+         GATE 1: SERVER-VERIFIED ADMIN LOGIN CARD (ZERO HARDCODED CREDENTIALS)
+         ===================================================================== -->
+    <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:14px auto;width:100%;">
+      <div class="section-kicker">
+        <span class="pulse-dot"></span>
+        <span>ZERO-TRUST SERVER AUTHENTICATION</span>
+      </div>
+      <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Admin Security Gate</h1>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
+        Sign in with your verified AGNI VOLT ELECTRONIC Admin account. All API mutations are cryptographically verified on Cloudflare Edge against GitHub/Cloudflare Secrets.
+      </p>
+
+      <div style="display:flex;flex-direction:column;gap:11px;">
+        <button type="button" id="btn-google-admin" class="btn-cinematic" style="width:100%;">
+          🔐 Continue with Verified Admin Google Account
+        </button>
+
+        <div style="text-align:center;font-size:11px;font-weight:700;color:var(--text-muted);">OR EMAIL & PASSWORD</div>
+
+        <form id="admin-email-form" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="field-group">
+            <label class="field-label" for="adm-email">Admin Email</label>
+            <input class="crystal-input" id="adm-email" type="email" required autocomplete="username" placeholder="Enter verified admin email" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="adm-pass">Password</label>
+            <input class="crystal-input" id="adm-pass" type="password" required autocomplete="current-password" placeholder="••••••••••••" />
+          </div>
+          <button type="submit" id="btn-email-login" class="btn-secondary-crystal" style="width:100%;">
+            Unlock Admin Control Center →
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         GATE 2: FULL 15+ FEATURE MASTER ADMIN CONTROL DASHBOARD
+         ===================================================================== -->
+    <div id="admin-workspace" style="display:none;flex-direction:column;gap:16px;">
+      <!-- Top Live KPI Summary Strip -->
+      <section class="crystal-card no-print">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <div class="section-kicker" style="margin-bottom:4px;"><span>📊 LIVE BUSINESS COMMAND</span></div>
+            <h2 style="font-size:19px;font-weight:800;">AGNI VOLT ELECTRONIC — Overview</h2>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="btn-refresh-admin" class="btn-secondary-crystal" style="padding:8px 13px;font-size:12px;">↻ Sync Live</button>
+            <button type="button" id="btn-export-csv" class="btn-secondary-crystal" style="padding:8px 13px;font-size:12px;">⬇ Export CSV</button>
+          </div>
+        </div>
+
+        <div class="admin-kpi-grid">
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Gross Revenue</div>
+            <div class="kpi-val mono" id="kpi-revenue">₹0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">18% GST Collected</div>
+            <div class="kpi-val mono" id="kpi-gst" style="color:#67E8F9;">₹0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Active 6M Warranties</div>
+            <div class="kpi-val mono" id="kpi-active-w" style="color:#34D399;">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Archived / Expired</div>
+            <div class="kpi-val mono" id="kpi-expired-w" style="color:#FBBF24;">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Live Apps & Tools</div>
+            <div class="kpi-val mono" id="kpi-apps">0</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Feature Switcher Tabs -->
+      <div class="admin-nav-scroll no-print" role="tablist">
+        <button type="button" class="admin-tab-btn active" data-pane="pane-invoice">🧾 Invoice & Warranty QR</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-vault">🛡️ Lifetime Warranty Vault</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-orders">📦 Orders & Dispatch</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-apps">🚀 Our Apps & Tools Links</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-pricing">💰 Price, GST & Store</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-coupons">🎟️ Coupons & Push Alerts</button>
+      </div>
+
+      <!-- TAB 1: INSTANT INVOICE + 6M WARRANTY + QR GENERATOR (OFFLINE / AMAZON / FLIPKART / MEESHO) -->
+      <section id="pane-invoice" class="crystal-card admin-pane active">
+        <div class="section-kicker"><span>⚡ NO-LOGIN SERVER-LOCKED ACTIVATION</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Generate Colourful GST Invoice & 6-Month Warranty QR</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
+          For Offline Shop buyers, Amazon, Flipkart, or Meesho orders. Warranty timer starts immediately on server timestamp and remains saved permanently even after expiry.
+        </p>
+
+        <form id="manual-invoice-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+          <div class="field-group">
+            <label class="field-label" for="m-name">Customer Name *</label>
+            <input class="crystal-input" id="m-name" type="text" required placeholder="Customer full name" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="m-phone">10-Digit Mobile *</label>
+            <input class="crystal-input mono" id="m-phone" type="tel" maxlength="10" required placeholder="98XXXXXXXX" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="m-qty">Quantity (1–50)</label>
+            <input class="crystal-input mono" id="m-qty" type="number" min="1" max="50" value="1" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="m-channel">Sales Channel</label>
+            <select class="crystal-select" id="m-channel">
+              <option value="OFFLINE_DIRECT">Offline Direct Shop</option>
+              <option value="AMAZON">Amazon India</option>
+              <option value="FLIPKART">Flipkart</option>
+              <option value="MEESHO">Meesho</option>
+            </select>
+          </div>
+          <div class="field-group" style="grid-column:1/-1;">
+            <label class="field-label" for="m-address">Customer Address / City</label>
+            <input class="crystal-input" id="m-address" type="text" placeholder="Patna, Bihar" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <button type="submit" id="btn-create-manual-inv" class="btn-cinematic">
+              Generate Server-Locked Invoice & Warranty QR →
+            </button>
+          </div>
+        </form>
+
+        <div id="admin-generated-invoice" style="display:none;margin-top:16px;"></div>
+      </section>
+
+      <!-- TAB 2: LIFETIME WARRANTY VAULT (PERMANENT ARCHIVE + BULK QR PRINT) -->
+      <section id="pane-vault" class="crystal-card admin-pane">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+          <div>
+            <div class="section-kicker" style="margin-bottom:4px;"><span>🔒 IMMUTABLE SERVER ARCHIVE</span></div>
+            <h3 style="font-size:18px;font-weight:800;">Permanent Warranty Records (Active + Expired)</h3>
+          </div>
+          <button type="button" id="btn-print-qr-sheet" class="btn-secondary-crystal no-print" style="padding:8px 13px;font-size:12px;">
+            🖨️ Print QR Stickers Sheet
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1.5fr 0.8fr;gap:9px;" class="no-print">
+          <input class="crystal-input" id="vault-search" type="search" placeholder="Search by Serial (RT-...), Invoice (AVE-...), Name, or Last 4 digits..." />
+          <select class="crystal-select" id="vault-filter">
+            <option value="ALL">All Records (Lifetime)</option>
+            <option value="ACTIVE">Active (Within 6M)</option>
+            <option value="EXPIRED">Expired (Archived)</option>
+          </select>
+        </div>
+
+        <div id="admin-warranty-list"></div>
+        <div id="bulk-qr-print-area" class="bulk-qr-grid" style="display:none;"></div>
+      </section>
+
+      <!-- TAB 3: E-COMMERCE ORDERS & DISPATCH MANAGER -->
+      <section id="pane-orders" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🚚 STORE & MARKETPLACE FULFILLMENT</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">Manage Customer Orders & Payment Verification</h3>
+        <div id="admin-orders-list"></div>
+      </section>
+
+      <!-- TAB 4: "OUR APPS & TOOLS" ONE-CLICK LINK MANAGER -->
+      <section id="pane-apps" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🌐 ECOSYSTEM LINK CONTROLLER</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Add / Edit Apps, Websites & Tools</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
+          Links added here appear immediately on the public <strong>"Our Apps"</strong> tab so visitors can open your tools in one click.
+        </p>
+
+        <form id="app-link-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+          <input type="hidden" id="app-edit-id" value="" />
+          <div class="field-group">
+            <label class="field-label" for="app-title">App / Website Name *</label>
+            <input class="crystal-input" id="app-title" type="text" maxlength="60" required placeholder="e.g. SellGST Pro / Ok-Dynamic" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="app-cat">Category *</label>
+            <input class="crystal-input" id="app-cat" type="text" maxlength="30" required placeholder="e.g. GST SaaS / QR Tool" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="app-badge">Status Badge</label>
+            <input class="crystal-input" id="app-badge" type="text" maxlength="20" value="LIVE" placeholder="LIVE / FREE / NEW" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="app-url">HTTPS Link URL *</label>
+            <input class="crystal-input" id="app-url" type="url" required placeholder="https://your-app.pages.dev" />
+          </div>
+          <div class="field-group" style="grid-column:1/-1;">
+            <label class="field-label" for="app-desc">Short Description</label>
+            <input class="crystal-input" id="app-desc" type="text" maxlength="180" placeholder="One-line summary of what this app/tool does" />
+          </div>
+          <div style="grid-column:1/-1;display:flex;gap:9px;flex-wrap:wrap;">
+            <button type="submit" class="btn-cinematic" style="padding:11px 18px;font-size:13px;">
+              Save & Publish Link →
+            </button>
+            <button type="button" id="btn-cancel-app-edit" class="btn-secondary-crystal" style="display:none;">
+              Cancel Edit
+            </button>
+          </div>
+        </form>
+
+        <div id="admin-apps-list" style="margin-top:14px;"></div>
+      </section>
+
+      <!-- TAB 5: STORE PRICE (₹900 + 18% GST), STOCK & ANNOUNCEMENT CONTROLLER -->
+      <section id="pane-pricing" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🎛️ LIVE STOREFRONT CONTROLS</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Edit Base Price, 18% GST, Shipping & Stock</h3>
+
+        <form id="settings-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:11px;">
+          <div class="field-group">
+            <label class="field-label" for="set-price">Base Unit Price (₹)</label>
+            <input class="crystal-input mono" id="set-price" type="number" min="1" max="100000" value="900" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-gst">GST Percentage (%)</label>
+            <input class="crystal-input mono" id="set-gst" type="number" min="0" max="50" value="18" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-ship">Shipping Charge (₹)</label>
+            <input class="crystal-input mono" id="set-ship" type="number" min="0" max="5000" value="0" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-stock">Stock Availability</label>
+            <select class="crystal-select" id="set-stock">
+              <option value="IN_STOCK">In Stock (Active)</option>
+              <option value="LIMITED_STOCK">Limited Batch Stock</option>
+              <option value="OUT_OF_STOCK">Out of Stock (Pause Orders)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-gstin">Company GSTIN</label>
+            <input class="crystal-input mono" id="set-gstin" type="text" maxlength="20" placeholder="10AABCA0000A1Z5" />
+          </div>
+          <div class="field-group" style="grid-column:1/-1;">
+            <label class="field-label" for="set-announce">Top Announcement Strip Text</label>
+            <input class="crystal-input" id="set-announce" type="text" maxlength="200" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <button type="submit" class="btn-cinematic">Update Live Store Settings →</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- TAB 6: SINGLE-USE COUPONS & TWO-WAY PUSH ALERTS -->
+      <section id="pane-coupons" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🎟️ ATOMIC PROMO CODES & PUSH</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:10px;">Create Promo / Referral Coupon Code</h3>
+
+        <form id="coupon-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end;">
+          <div class="field-group">
+            <label class="field-label" for="cp-code">Coupon Code</label>
+            <input class="crystal-input mono" id="cp-code" type="text" maxlength="20" required placeholder="ROYAL50" style="text-transform:uppercase;" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cp-disc">Flat Discount (₹)</label>
+            <input class="crystal-input mono" id="cp-disc" type="number" min="10" max="500" value="50" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="cp-uses">Max Uses</label>
+            <input class="crystal-input mono" id="cp-uses" type="number" min="1" max="1000" value="25" required />
+          </div>
+          <button type="submit" class="btn-cinematic" style="padding:12px 16px;">Create Coupon</button>
+        </form>
+
+        <div id="admin-coupons-list" style="margin-top:12px;"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:18px 0;" />
+
+        <h4 style="font-size:16px;font-weight:800;margin-bottom:6px;">🔔 Two-Way Push Notification Status</h4>
+        <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">
+          Enable browser push alerts on this Admin device to receive instant alerts whenever a customer places an order or submits a warranty check.
+        </p>
+        <button type="button" id="btn-enable-admin-push" class="btn-secondary-crystal">
+          🔔 Enable Admin Device Push Alerts
+        </button>
+      </section>
+    </div>
+  </main>
+
+  <nav class="bottom-nav no-print" aria-label="Main Navigation">
+    <div class="bottom-nav-inner">
+      <a href="/" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Store</span>
+      </a>
+      <a href="/warranty" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Warranty</span>
+      </a>
+      <a href="/tools" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
+        <span>Tools</span>
+      </a>
+      <a href="/apps" class="nav-item">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Our Apps</span>
+      </a>
+      <a href="/admin" class="nav-item active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Admin HQ</span>
+      </a>
+    </div>
+  </nav>
+
+  <!-- Runtime Firebase Config Injected via GitHub Secrets -->
+  <script src="/assets/js/firebase-runtime.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="/assets/js/secure-client.js"></script>
+
+  <script>
+    (() => {
+      const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
+      let currentIdToken = '';
+      let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [] };
+
+      function showToast(msg) {
+        const el = document.getElementById('rt-toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3300);
+      }
+
+      // Initialize Firebase Auth from GitHub Secret Runtime Config
+      if (window.__RT_FIREBASE_CONFIG__ && window.__RT_FIREBASE_CONFIG__.apiKey && !firebase.apps.length) {
+        firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
+      }
+
+      async function adminApi(subRoute, options = {}) {
+        return apiRequest(`admin/${subRoute}`, {
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+            Authorization: `Bearer ${currentIdToken}`,
+          },
+        });
+      }
+
+      // Admin Tab Switcher
+      document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.admin-tab-btn').forEach((b) => b.classList.remove('active'));
+          document.querySelectorAll('.admin-pane').forEach((p) => p.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(btn.getAttribute('data-pane')).classList.add('active');
+        });
+      });
+
+      // Auth State Listener
+      if (firebase.apps.length) {
+        firebase.auth().onAuthStateChanged(async (user) => {
+          if (!user) {
+            currentIdToken = '';
+            document.getElementById('admin-login-gate').style.display = 'block';
+            document.getElementById('admin-workspace').style.display = 'none';
+            document.getElementById('btn-admin-logout').style.display = 'none';
+            return;
+          }
+          try {
+            currentIdToken = await user.getIdToken(true);
+            await loadAdminDashboard();
+            document.getElementById('admin-login-gate').style.display = 'none';
+            document.getElementById('admin-workspace').style.display = 'flex';
+            document.getElementById('btn-admin-logout').style.display = 'inline-flex';
+          } catch (err) {
+            showToast(err.message || 'Access denied: Not an authorized Admin.');
+            await firebase.auth().signOut();
+          }
+        });
+      }
+
+      document.getElementById('btn-google-admin').addEventListener('click', async () => {
+        if (!firebase.apps.length) {
+          showToast('Firebase runtime config not loaded yet. Deploy via GitHub Actions.');
+          return;
+        }
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          await firebase.auth().signInWithPopup(provider);
+        } catch (err) {
+          showToast(err.message || 'Google Sign-In failed.');
+        }
+      });
+
+      document.getElementById('admin-email-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!firebase.apps.length) {
+          showToast('Firebase runtime config missing.');
+          return;
+        }
+        const email = document.getElementById('adm-email').value.trim();
+        const pass = document.getElementById('adm-pass').value;
+        try {
+          await firebase.auth().signInWithEmailAndPassword(email, pass);
+        } catch (err) {
+          showToast(err.message || 'Invalid Admin credentials.');
+        }
+      });
+
+      document.getElementById('btn-admin-logout').addEventListener('click', async () => {
+        if (firebase.apps.length) await firebase.auth().signOut();
+      });
+
+      // Load Full Dashboard Data from Cloudflare Worker
+      async function loadAdminDashboard() {
+        const data = await adminApi('dashboard');
+        cachedDashboard = data;
+        renderDashboardUI();
+      }
+
+      document.getElementById('btn-refresh-admin').addEventListener('click', async () => {
+        try {
+          await loadAdminDashboard();
+          showToast('✔ Synced with Server.');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      function renderDashboardUI() {
+        const { settings, orders, warranties, apps, coupons } = cachedDashboard;
+        const nowMs = getServerNowMs();
+
+        // KPIs
+        const totalRev = orders.reduce((acc, o) => acc + Number(o.grandTotal || 0), 0);
+        const totalGst = orders.reduce((acc, o) => acc + Number(o.gstAmount || 0), 0);
+        const activeW = warranties.filter((w) => Number(w.expiryAtMs) > nowMs).length;
+        const expiredW = warranties.length - activeW;
+
+        document.getElementById('kpi-revenue').textContent = `₹${totalRev.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-gst').textContent = `₹${totalGst.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-active-w').textContent = activeW;
+        document.getElementById('kpi-expired-w').textContent = expiredW;
+        document.getElementById('kpi-apps').textContent = apps.length;
+
+        // Populate Settings Form
+        document.getElementById('set-price').value = settings.basePrice ?? 900;
+        document.getElementById('set-gst').value = settings.gstPercent ?? 18;
+        document.getElementById('set-ship').value = settings.shippingCharge ?? 0;
+        document.getElementById('set-stock').value = settings.stockStatus || 'IN_STOCK';
+        document.getElementById('set-gstin').value = settings.gstin || '';
+        document.getElementById('set-announce').value = settings.announcement || '';
+
+        renderWarrantiesList();
+        renderOrdersList();
+        renderAdminAppsList();
+        renderCouponsList();
+      }
+
+      // Render Lifetime Warranty Archive
+      function renderWarrantiesList() {
+        const query = (document.getElementById('vault-search').value || '').trim().toLowerCase();
+        const filter = document.getElementById('vault-filter').value;
+        const nowMs = getServerNowMs();
+
+        const filtered = (cachedDashboard.warranties || [])
+          .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
+          .filter((w) => {
+            const isActive = Number(w.expiryAtMs) > nowMs;
+            if (filter === 'ACTIVE' && !isActive) return false;
+            if (filter === 'EXPIRED' && isActive) return false;
+            if (!query) return true;
+            return (
+              String(w.serialNo || '').toLowerCase().includes(query) ||
+              String(w.invoiceId || '').toLowerCase().includes(query) ||
+              String(w.customerName || '').toLowerCase().includes(query) ||
+              String(w.phoneLast4 || '').includes(query)
+            );
+          });
+
+        const container = document.getElementById('admin-warranty-list');
+        if (!filtered.length) {
+          container.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);margin-top:12px;">No matching warranty records found.</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map((w) => {
+          const isActive = Number(w.expiryAtMs) > nowMs;
+          const startStr = new Date(Number(w.createdAtMs)).toLocaleDateString('en-IN');
+          const expStr = new Date(Number(w.expiryAtMs)).toLocaleDateString('en-IN');
+          const qrLink = `${window.location.origin}/warranty?serial=${encodeURIComponent(w.serialNo)}&sig=${encodeURIComponent(w.qrSignature || '')}`;
+
+          return `
+            <div class="data-row-card">
+              <div>
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                  <span class="mono" style="font-weight:800;font-size:13.5px;color:var(--brand-cobalt);">${escapeHTML(w.serialNo)}</span>
+                  <span class="pill-tag ${isActive ? 'pill-green' : 'pill-red'}">${isActive ? 'ACTIVE (6M)' : 'EXPIRED (ARCHIVED)'}</span>
+                  <span class="pill-tag pill-blue">${escapeHTML(w.sourceChannel || 'STORE')}</span>
+                </div>
+                <div style="font-size:13px;font-weight:700;margin-top:4px;">
+                  ${escapeHTML(w.customerName)} (XXXXXX${escapeHTML(w.phoneLast4 || '****')}) • Qty: ${escapeHTML(String(w.quantity || 1))} • ₹${Number(w.grandTotal || 0).toLocaleString('en-IN')}
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);">
+                  Invoice: ${escapeHTML(w.invoiceId)} • Start: ${escapeHTML(startStr)} → Expiry: ${escapeHTML(expStr)}
+                </div>
+              </div>
+              <div style="display:flex;gap:7px;">
+                <a href="${escapeHTML(qrLink)}" target="_blank" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;">Open Bill & QR ↗</a>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('vault-search').addEventListener('input', renderWarrantiesList);
+      document.getElementById('vault-filter').addEventListener('change', renderWarrantiesList);
+
+      // Printable QR Sticker Sheet
+      document.getElementById('btn-print-qr-sheet').addEventListener('click', () => {
+        const area = document.getElementById('bulk-qr-print-area');
+        const list = (cachedDashboard.warranties || []).slice(0, 24);
+        if (!list.length) {
+          showToast('Create at least one invoice/warranty first.');
+          return;
+        }
+        area.style.display = 'grid';
+        area.innerHTML = list.map((w) => {
+          const qrLink = `${window.location.origin}/warranty?serial=${encodeURIComponent(w.serialNo)}&sig=${encodeURIComponent(w.qrSignature || '')}`;
+          const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=130x130&data=${encodeURIComponent(qrLink)}`;
+          return `
+            <div class="qr-sticker">
+              <div style="font-size:10px;font-weight:800;color:#0284C7;">ROYAL TANK • 6M WARRANTY</div>
+              <img src="${qrImg}" alt="QR" width="96" height="96" style="margin:6px auto;display:block;" />
+              <div class="mono" style="font-size:10px;font-weight:800;">${escapeHTML(w.serialNo)}</div>
+              <div style="font-size:9px;color:#475569;">Scan to View Bill & Status</div>
+            </div>
+          `;
+        }).join('');
+        setTimeout(() => window.print(), 350);
+      });
+
+      // Render Orders & Dispatch Controls
+      function renderOrdersList() {
+        const list = (cachedDashboard.orders || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        const el = document.getElementById('admin-orders-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);margin-top:10px;">No orders recorded yet.</div>`;
+          return;
+        }
+
+        el.innerHTML = list.map((o) => `
+          <div class="data-row-card">
+            <div style="max-width:460px;">
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(o.invoiceId)}</span>
+                <span class="pill-tag ${o.paymentStatus === 'PAID_VERIFIED' ? 'pill-green' : 'pill-amber'}">${escapeHTML(o.paymentStatus || 'PENDING')}</span>
+                <span class="pill-tag pill-blue">${escapeHTML(o.orderStatus || 'ORDER_PLACED')}</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-top:4px;">
+                ${escapeHTML(o.customerName)} • ${escapeHTML(o.phone || ('XXXXXX' + o.phoneLast4))} • Qty ${escapeHTML(String(o.quantity))} = ₹${Number(o.grandTotal).toLocaleString('en-IN')}
+              </div>
+              <div style="font-size:11.5px;color:var(--text-secondary);">
+                ${escapeHTML(o.address || '')} ${escapeHTML(o.pincode || '')}
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <select class="crystal-select" style="padding:7px 10px;font-size:12px;width:auto;" data-order-status="${escapeHTML(o.invoiceId)}">
+                ${['ORDER_PLACED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((st) =>
+                  `<option value="${st}" ${o.orderStatus === st ? 'selected' : ''}>${st}</option>`
+                ).join('')}
+              </select>
+              <select class="crystal-select" style="padding:7px 10px;font-size:12px;width:auto;" data-pay-status="${escapeHTML(o.invoiceId)}">
+                ${['PENDING_VERIFICATION', 'PAID_VERIFIED', 'REFUNDED'].map((ps) =>
+                  `<option value="${ps}" ${o.paymentStatus === ps ? 'selected' : ''}>${ps}</option>`
+                ).join('')}
+              </select>
+              <button type="button" class="btn-cinematic" style="padding:7px 12px;font-size:11.5px;" data-save-order="${escapeHTML(o.invoiceId)}">
+                Save
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        el.querySelectorAll('[data-save-order]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const invId = btn.getAttribute('data-save-order');
+            const orderStatus = el.querySelector(`[data-order-status="${invId}"]`).value;
+            const paymentStatus = el.querySelector(`[data-pay-status="${invId}"]`).value;
+            btn.disabled = true;
+            try {
+              await adminApi('update-order', {
+                method: 'POST',
+                body: JSON.stringify({ invoiceId: invId, orderStatus, paymentStatus }),
+              });
+              await loadAdminDashboard();
+              showToast('✔ Order status updated.');
+            } catch (err) {
+              showToast(err.message);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
+      // Render "Our Apps & Tools" Link Manager
+      function renderAdminAppsList() {
+        const list = cachedDashboard.apps || [];
+        const el = document.getElementById('admin-apps-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No app links added yet. Use the form above to publish your apps/websites.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((app) => `
+          <div class="data-row-card">
+            <div>
+              <div style="font-weight:800;font-size:14px;">${escapeHTML(app.title)} <span class="pill-tag pill-blue">${escapeHTML(app.category)}</span></div>
+              <div style="font-size:11.5px;color:var(--text-secondary);">${escapeHTML(app.description || '')}</div>
+              <div class="mono" style="font-size:11px;color:var(--brand-cobalt);margin-top:2px;">${escapeHTML(app.url)}</div>
+            </div>
+            <div style="display:flex;gap:7px;">
+              <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;" data-edit-app="${escapeHTML(app.id)}">Edit</button>
+              <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;color:#B91C1C;" data-del-app="${escapeHTML(app.id)}">Delete</button>
+            </div>
+          </div>
+        `).join('');
+
+        el.querySelectorAll('[data-edit-app]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = list.find((x) => x.id === btn.getAttribute('data-edit-app'));
+            if (!target) return;
+            document.getElementById('app-edit-id').value = target.id;
+            document.getElementById('app-title').value = target.title;
+            document.getElementById('app-cat').value = target.category;
+            document.getElementById('app-badge').value = target.badge || 'LIVE';
+            document.getElementById('app-url').value = target.url;
+            document.getElementById('app-desc').value = target.description || '';
+            document.getElementById('btn-cancel-app-edit').style.display = 'inline-flex';
+          });
+        });
+
+        el.querySelectorAll('[data-del-app]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await adminApi('save-app-link', {
+                method: 'POST',
+                body: JSON.stringify({ deleteId: btn.getAttribute('data-del-app') }),
+              });
+              await loadAdminDashboard();
+              showToast('App link deleted.');
+            } catch (err) {
+              showToast(err.message);
+            }
+          });
+        });
+      }
+
+      document.getElementById('btn-cancel-app-edit').addEventListener('click', () => {
+        document.getElementById('app-link-form').reset();
+        document.getElementById('app-edit-id').value = '';
+        document.getElementById('btn-cancel-app-edit').style.display = 'none';
+      });
+
+      document.getElementById('app-link-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('save-app-link', {
+            method: 'POST',
+            body: JSON.stringify({
+              id: document.getElementById('app-edit-id').value,
+              title: document.getElementById('app-title').value.trim(),
+              category: document.getElementById('app-cat').value.trim(),
+              badge: document.getElementById('app-badge').value.trim(),
+              url: document.getElementById('app-url').value.trim(),
+              description: document.getElementById('app-desc').value.trim(),
+              active: true,
+            }),
+          });
+          e.target.reset();
+          document.getElementById('app-edit-id').value = '';
+          document.getElementById('btn-cancel-app-edit').style.display = 'none';
+          await loadAdminDashboard();
+          showToast('✔ App link published to "Our Apps" tab!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // Manual / Marketplace Colourful Invoice + 6M Warranty Generator
+      document.getElementById('manual-invoice-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-create-manual-inv');
+        btn.disabled = true;
+        try {
+          const res = await adminApi('create-manual-invoice', {
+            method: 'POST',
+            body: JSON.stringify({
+              customerName: document.getElementById('m-name').value.trim(),
+              phone: document.getElementById('m-phone').value.trim(),
+              quantity: Number(document.getElementById('m-qty').value || 1),
+              channel: document.getElementById('m-channel').value,
+              address: document.getElementById('m-address').value.trim() || 'Patna, Bihar',
+            }),
+          });
+
+          const inv = res.invoice;
+          const startStr = new Date(inv.createdAtMs).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+          const expStr = new Date(inv.expiryAtMs).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+          const verifyUrl = `${window.location.origin}/warranty?serial=${encodeURIComponent(inv.serialNo)}&sig=${encodeURIComponent(inv.qrSignature)}`;
+          const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(verifyUrl)}`;
+
+          const box = document.getElementById('admin-generated-invoice');
+          box.style.display = 'block';
+          box.innerHTML = `
+            <div class="invoice-sheet">
+              <div class="invoice-banner">
+                <div>
+                  <div style="font-size:11px;font-weight:700;">TAX INVOICE & 6-MONTH WARRANTY CERTIFICATE</div>
+                  <div style="font-size:19px;font-weight:800;">AGNI VOLT ELECTRONIC</div>
+                  <div style="font-size:11px;">GSTIN: ${escapeHTML(inv.gstin || '')} • Invoice: ${escapeHTML(inv.invoiceId)}</div>
+                </div>
+                <div class="invoice-badge-pill">SERVER LOCKED • 6 MONTHS</div>
+              </div>
+              <div class="invoice-body">
+                <div class="invoice-grid-2">
+                  <div class="invoice-box">
+                    <strong>${escapeHTML(inv.customerName)}</strong><br/>
+                    Mobile: XXXXXX${escapeHTML(inv.phoneLast4)}<br/>
+                    Channel: ${escapeHTML(inv.sourceChannel)}<br/>
+                    Address: ${escapeHTML(inv.address)}
+                  </div>
+                  <div class="invoice-box" style="display:flex;justify-content:space-between;align-items:center;">
+                    <div>
+                      <div>Serial: <strong class="mono">${escapeHTML(inv.serialNo)}</strong></div>
+                      <div>Start: <strong>${escapeHTML(startStr)}</strong></div>
+                      <div>Expiry: <strong>${escapeHTML(expStr)}</strong></div>
+                    </div>
+                    <img src="${qrImg}" alt="Warranty QR" width="80" height="80" style="border-radius:10px;border:1px solid #CBD5E1;padding:3px;background:#FFF;" />
+                  </div>
+                </div>
+                <div class="invoice-total-strip">
+                  <span>Grand Total (${escapeHTML(String(inv.quantity))} Unit + ${escapeHTML(String(inv.gstPercent))}% GST)</span>
+                  <span class="mono" style="font-size:18px;color:#0284C7;">₹${Number(inv.grandTotal).toLocaleString('en-IN')}</span>
+                </div>
+                <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px;" class="no-print">
+                  <button type="button" onclick="window.print()" class="btn-cinematic" style="padding:10px 16px;font-size:12.5px;">🖨️ Print / Save PDF</button>
+                  <a href="${escapeHTML(verifyUrl)}" target="_blank" class="btn-secondary-crystal">Open Customer Warranty Page ↗</a>
+                </div>
+              </div>
+            </div>
+          `;
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Invoice & 6-Month Server Warranty Activated!');
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Update Store Price / GST / Stock / Announcement
+      document.getElementById('settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('update-settings', {
+            method: 'POST',
+            body: JSON.stringify({
+              basePrice: Number(document.getElementById('set-price').value),
+              gstPercent: Number(document.getElementById('set-gst').value),
+              shippingCharge: Number(document.getElementById('set-ship').value),
+              stockStatus: document.getElementById('set-stock').value,
+              gstin: document.getElementById('set-gstin').value.trim(),
+              announcement: document.getElementById('set-announce').value.trim(),
+            }),
+          });
+          await loadAdminDashboard();
+          showToast('✔ Store price, GST & settings updated live!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // Coupons List & Form
+      function renderCouponsList() {
+        const list = cachedDashboard.coupons || [];
+        const el = document.getElementById('admin-coupons-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No active coupons created yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((c) => `
+          <div class="data-row-card">
+            <div>
+              <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(c.code)}</span>
+              <span style="font-size:12.5px;margin-left:8px;">Flat ₹${Number(c.flatDiscount)} OFF • Uses Left: <strong>${Number(c.usesLeft)}</strong></span>
+            </div>
+            <span class="pill-tag ${Number(c.usesLeft) > 0 ? 'pill-green' : 'pill-red'}">${Number(c.usesLeft) > 0 ? 'ACTIVE' : 'EXHAUSTED'}</span>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('coupon-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('save-coupon', {
+            method: 'POST',
+            body: JSON.stringify({
+              code: document.getElementById('cp-code').value.trim().toUpperCase(),
+              flatDiscount: Number(document.getElementById('cp-disc').value),
+              usesLeft: Number(document.getElementById('cp-uses').value),
+            }),
+          });
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Atomic promo coupon created!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // CSV Export of All Orders & Warranties
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const rows = [
+          ['SerialNo', 'InvoiceId', 'CustomerName', 'PhoneLast4', 'Channel', 'Qty', 'Taxable', 'GST', 'Total', 'StartISO', 'ExpiryISO'],
+          ...(cachedDashboard.warranties || []).map((w) => [
+            w.serialNo, w.invoiceId, `"${String(w.customerName || '').replace(/"/g, '""')}"`,
+            w.phoneLast4, w.sourceChannel || 'STORE', w.quantity, w.taxableSubtotal,
+            w.gstAmount, w.grandTotal, w.createdAtISO, w.expiryAtISO,
+          ]),
+        ];
+        const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.join(',')).join('\n');
+        const link = document.createElement('a');
+        link.setAttribute('href', encodeURI(csvContent));
+        link.setAttribute('download', `RoyalTank_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      });
+
+      // Enable Push Notifications on Admin Device
+      document.getElementById('btn-enable-admin-push').addEventListener('click', async () => {
+        if (!('Notification' in window)) {
+          showToast('Notifications not supported on this browser.');
+          return;
+        }
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          showToast('✔ Admin Push Notifications Enabled!');
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.ready;
+            reg.showNotification('Royal Tank Admin HQ Active', {
+              body: 'Two-way push alerts are now active on this Admin device.',
+            });
+          }
+        } else {
+          showToast('Notification permission denied.');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
