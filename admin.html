@@ -109,6 +109,7 @@
       font-size: 12px;
       font-weight: 700;
       margin-bottom: 12px;
+      line-height: 1.45;
     }
   </style>
 </head>
@@ -164,14 +165,14 @@
 
         <div style="text-align:center;font-size:11px;font-weight:700;color:var(--text-muted);">OR EMAIL & PASSWORD</div>
 
-        <form id="admin-email-form" style="display:flex;flex-direction:column;gap:10px;">
+        <form id="admin-email-form" autocomplete="off" style="display:flex;flex-direction:column;gap:10px;">
           <div class="field-group">
-            <label class="field-label" for="adm-email">Admin Email</label>
-            <input class="crystal-input" id="adm-email" type="email" required autocomplete="username" placeholder="Enter verified admin email" />
+            <label class="field-label" for="adm-email">Admin Email *</label>
+            <input class="crystal-input" id="adm-email" name="rt_admin_user_email" type="email" required autocomplete="off" placeholder="Type your admin Gmail ID" />
           </div>
           <div class="field-group">
-            <label class="field-label" for="adm-pass">Password</label>
-            <input class="crystal-input" id="adm-pass" type="password" required autocomplete="current-password" placeholder="••••••••••••" />
+            <label class="field-label" for="adm-pass">Admin Password *</label>
+            <input class="crystal-input" id="adm-pass" name="rt_admin_user_pass" type="password" required autocomplete="new-password" placeholder="Type your Firebase user password" />
           </div>
           <button type="submit" id="btn-email-login" class="btn-secondary-crystal" style="width:100%;">
             Unlock Admin Control Center →
@@ -464,7 +465,7 @@
         el.textContent = msg;
         el.classList.add('show');
         clearTimeout(el._timer);
-        el._timer = setTimeout(() => el.classList.remove('show'), 3600);
+        el._timer = setTimeout(() => el.classList.remove('show'), 3800);
       }
 
       function showAuthError(msg) {
@@ -492,6 +493,17 @@
         document.getElementById('admin-workspace').style.display = 'none';
         document.getElementById('btn-admin-logout').style.display = 'none';
       }
+
+      // Clear any browser autofill on load so fields start clean
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          if (!currentIdToken) {
+            const eBox = document.getElementById('adm-email');
+            const pBox = document.getElementById('adm-pass');
+            if (eBox && !eBox.value) pBox.value = '';
+          }
+        }, 150);
+      });
 
       if (window.__RT_FIREBASE_CONFIG__ && window.__RT_FIREBASE_CONFIG__.apiKey && !firebase.apps.length) {
         firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
@@ -526,10 +538,6 @@
 
       // Firebase Google Auth State Listener
       if (firebase.apps.length) {
-        firebase.auth().getRedirectResult().catch((err) => {
-          if (err && err.message) showAuthError(err.message);
-        });
-
         firebase.auth().onAuthStateChanged(async (user) => {
           if (!user) return;
           try {
@@ -546,7 +554,7 @@
         });
       }
 
-      // 1. Google Sign-In Button
+      // 1. Google Sign-In Button (Popup mode to avoid cross-origin redirect loop)
       document.getElementById('btn-google-admin').addEventListener('click', async () => {
         if (!firebase.apps.length) {
           showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
@@ -564,19 +572,12 @@
           await firebase.auth().signInWithPopup(provider);
         } catch (err) {
           const code = err && err.code ? err.code : '';
-          if (
-            code === 'auth/popup-blocked' ||
-            code === 'auth/popup-closed-by-user' ||
-            code === 'auth/operation-not-supported-in-this-environment'
-          ) {
-            try {
-              await firebase.auth().signInWithRedirect(provider);
-              return;
-            } catch (redirErr) {
-              showAuthError(redirErr.message || 'Google Redirect Sign-In failed.');
-            }
+          if (code === 'auth/popup-blocked') {
+            showAuthError('Browser blocked the Google popup. Allow popups for agni-volt.pages.dev OR use Email & Password below.');
+          } else if (code === 'auth/unauthorized-domain') {
+            showAuthError('Add agni-volt.pages.dev in Firebase Console → Authentication → Settings → Authorized domains.');
           } else {
-            showAuthError(err.message || 'Google Sign-In failed. Add agni-volt.pages.dev in Firebase Authorized Domains.');
+            showAuthError(err.message || 'Google Sign-In failed. Use Email & Password below.');
           }
         } finally {
           btn.disabled = false;
@@ -584,7 +585,7 @@
         }
       });
 
-      // 2. Direct Server-Side Email & Password Login (Works without mobile iframes)
+      // 2. Direct Server-Side Email & Password Login
       document.getElementById('admin-email-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         showAuthError('');
