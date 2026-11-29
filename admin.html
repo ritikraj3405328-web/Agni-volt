@@ -133,9 +133,7 @@
   </header>
 
   <main class="page-shell">
-    <!-- =====================================================================
-         GATE 1: SERVER-VERIFIED ADMIN LOGIN CARD (ZERO HARDCODED CREDENTIALS)
-         ===================================================================== -->
+    <!-- GATE 1: SERVER-VERIFIED ADMIN LOGIN CARD -->
     <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:14px auto;width:100%;">
       <div class="section-kicker">
         <span class="pulse-dot"></span>
@@ -143,7 +141,7 @@
       </div>
       <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Admin Security Gate</h1>
       <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
-        Sign in with your verified AGNI VOLT ELECTRONIC Admin account. All API mutations are cryptographically verified on Cloudflare Edge against GitHub/Cloudflare Secrets.
+        Sign in with your verified AGNI VOLT ELECTRONIC Admin account. All API mutations are cryptographically verified on Cloudflare Edge against Cloudflare Secrets.
       </p>
 
       <div style="display:flex;flex-direction:column;gap:11px;">
@@ -169,9 +167,7 @@
       </div>
     </section>
 
-    <!-- =====================================================================
-         GATE 2: FULL 15+ FEATURE MASTER ADMIN CONTROL DASHBOARD
-         ===================================================================== -->
+    <!-- GATE 2: FULL 15+ FEATURE MASTER ADMIN CONTROL DASHBOARD -->
     <div id="admin-workspace" style="display:none;flex-direction:column;gap:16px;">
       <!-- Top Live KPI Summary Strip -->
       <section class="crystal-card no-print">
@@ -220,7 +216,7 @@
         <button type="button" class="admin-tab-btn" data-pane="pane-coupons">🎟️ Coupons & Push Alerts</button>
       </div>
 
-      <!-- TAB 1: INSTANT INVOICE + 6M WARRANTY + QR GENERATOR (OFFLINE / AMAZON / FLIPKART / MEESHO) -->
+      <!-- TAB 1: INSTANT INVOICE + 6M WARRANTY + QR GENERATOR -->
       <section id="pane-invoice" class="crystal-card admin-pane active">
         <div class="section-kicker"><span>⚡ NO-LOGIN SERVER-LOCKED ACTIVATION</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Generate Colourful GST Invoice & 6-Month Warranty QR</h3>
@@ -264,7 +260,7 @@
         <div id="admin-generated-invoice" style="display:none;margin-top:16px;"></div>
       </section>
 
-      <!-- TAB 2: LIFETIME WARRANTY VAULT (PERMANENT ARCHIVE + BULK QR PRINT) -->
+      <!-- TAB 2: LIFETIME WARRANTY VAULT -->
       <section id="pane-vault" class="crystal-card admin-pane">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
           <div>
@@ -339,7 +335,7 @@
         <div id="admin-apps-list" style="margin-top:14px;"></div>
       </section>
 
-      <!-- TAB 5: STORE PRICE (₹900 + 18% GST), STOCK & ANNOUNCEMENT CONTROLLER -->
+      <!-- TAB 5: STORE PRICE, STOCK & ANNOUNCEMENT CONTROLLER -->
       <section id="pane-pricing" class="crystal-card admin-pane">
         <div class="section-kicker"><span>🎛️ LIVE STOREFRONT CONTROLS</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Edit Base Price, 18% GST, Shipping & Stock</h3>
@@ -440,8 +436,8 @@
     </div>
   </nav>
 
-  <!-- Runtime Firebase Config Injected via GitHub Secrets -->
-  <script src="/assets/js/firebase-runtime.js"></script>
+  <!-- Runtime Firebase Config Served Securely from Cloudflare Secrets -->
+  <script src="/api/firebase-client-config.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="/assets/js/secure-client.js"></script>
@@ -460,7 +456,7 @@
         el._timer = setTimeout(() => el.classList.remove('show'), 3300);
       }
 
-      // Initialize Firebase Auth from GitHub Secret Runtime Config
+      // Initialize Firebase Auth from Cloudflare Secret Runtime Config
       if (window.__RT_FIREBASE_CONFIG__ && window.__RT_FIREBASE_CONFIG__.apiKey && !firebase.apps.length) {
         firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
       }
@@ -510,7 +506,7 @@
 
       document.getElementById('btn-google-admin').addEventListener('click', async () => {
         if (!firebase.apps.length) {
-          showToast('Firebase runtime config not loaded yet. Deploy via GitHub Actions.');
+          showToast('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
           return;
         }
         try {
@@ -524,7 +520,7 @@
       document.getElementById('admin-email-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!firebase.apps.length) {
-          showToast('Firebase runtime config missing.');
+          showToast('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
           return;
         }
         const email = document.getElementById('adm-email').value.trim();
@@ -540,7 +536,6 @@
         if (firebase.apps.length) await firebase.auth().signOut();
       });
 
-      // Load Full Dashboard Data from Cloudflare Worker
       async function loadAdminDashboard() {
         const data = await adminApi('dashboard');
         cachedDashboard = data;
@@ -560,7 +555,6 @@
         const { settings, orders, warranties, apps, coupons } = cachedDashboard;
         const nowMs = getServerNowMs();
 
-        // KPIs
         const totalRev = orders.reduce((acc, o) => acc + Number(o.grandTotal || 0), 0);
         const totalGst = orders.reduce((acc, o) => acc + Number(o.gstAmount || 0), 0);
         const activeW = warranties.filter((w) => Number(w.expiryAtMs) > nowMs).length;
@@ -572,7 +566,6 @@
         document.getElementById('kpi-expired-w').textContent = expiredW;
         document.getElementById('kpi-apps').textContent = apps.length;
 
-        // Populate Settings Form
         document.getElementById('set-price').value = settings.basePrice ?? 900;
         document.getElementById('set-gst').value = settings.gstPercent ?? 18;
         document.getElementById('set-ship').value = settings.shippingCharge ?? 0;
@@ -586,7 +579,6 @@
         renderCouponsList();
       }
 
-      // Render Lifetime Warranty Archive
       function renderWarrantiesList() {
         const query = (document.getElementById('vault-search').value || '').trim().toLowerCase();
         const filter = document.getElementById('vault-filter').value;
@@ -645,7 +637,6 @@
       document.getElementById('vault-search').addEventListener('input', renderWarrantiesList);
       document.getElementById('vault-filter').addEventListener('change', renderWarrantiesList);
 
-      // Printable QR Sticker Sheet
       document.getElementById('btn-print-qr-sheet').addEventListener('click', () => {
         const area = document.getElementById('bulk-qr-print-area');
         const list = (cachedDashboard.warranties || []).slice(0, 24);
@@ -669,7 +660,6 @@
         setTimeout(() => window.print(), 350);
       });
 
-      // Render Orders & Dispatch Controls
       function renderOrdersList() {
         const list = (cachedDashboard.orders || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
         const el = document.getElementById('admin-orders-list');
@@ -733,7 +723,6 @@
         });
       }
 
-      // Render "Our Apps & Tools" Link Manager
       function renderAdminAppsList() {
         const list = cachedDashboard.apps || [];
         const el = document.getElementById('admin-apps-list');
@@ -816,7 +805,6 @@
         }
       });
 
-      // Manual / Marketplace Colourful Invoice + 6M Warranty Generator
       document.getElementById('manual-invoice-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('btn-create-manual-inv');
@@ -889,7 +877,6 @@
         }
       });
 
-      // Update Store Price / GST / Stock / Announcement
       document.getElementById('settings-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -911,7 +898,6 @@
         }
       });
 
-      // Coupons List & Form
       function renderCouponsList() {
         const list = cachedDashboard.coupons || [];
         const el = document.getElementById('admin-coupons-list');
@@ -949,7 +935,6 @@
         }
       });
 
-      // CSV Export of All Orders & Warranties
       document.getElementById('btn-export-csv').addEventListener('click', () => {
         const rows = [
           ['SerialNo', 'InvoiceId', 'CustomerName', 'PhoneLast4', 'Channel', 'Qty', 'Taxable', 'GST', 'Total', 'StartISO', 'ExpiryISO'],
@@ -968,7 +953,6 @@
         link.remove();
       });
 
-      // Enable Push Notifications on Admin Device
       document.getElementById('btn-enable-admin-push').addEventListener('click', async () => {
         if (!('Notification' in window)) {
           showToast('Notifications not supported on this browser.');
