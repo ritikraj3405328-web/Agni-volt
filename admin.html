@@ -144,12 +144,13 @@
       background: rgba(56, 189, 248, 0.16);
       border: 1px solid rgba(56, 189, 248, 0.4);
       border-radius: 11px;
-      padding: 8px 12px;
-      font-size: 16px;
+      padding: 9px 12px;
+      font-size: 19px;
       font-weight: 800;
       color: #38BDF8;
       text-align: center;
       margin-bottom: 8px;
+      letter-spacing: 1px;
     }
     .strength-meter-bar {
       height: 5px;
@@ -198,7 +199,7 @@
   </header>
 
   <main class="page-shell">
-    <!-- GATE 1: ANTI-TAMPER MATH QUIZ + 12-CHAR STRONG PASSWORD + 5-FAIL 15-MIN LOCKOUT -->
+    <!-- GATE 1: SIMPLE SINGLE+SINGLE MATH QUIZ + 12-CHAR STRONG PASSWORD + 5-FAIL 15-MIN FIREBASE LOCKOUT -->
     <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:14px auto;width:100%;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <div class="section-kicker" style="margin-bottom:0;">
@@ -212,7 +213,7 @@
 
       <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Master Admin Security Gate</h1>
       <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
-        Protected by Server-Signed Math Challenge & 12-Character Strong Password. 5 galat attempts par Firebase server 15 minute ke liye IP lock kar dega.
+        Protected by Server-Signed Math Quiz & 12-Character Strong Password. 5 galat attempts par Firebase server 15 minute ke liye block kar dega.
       </p>
 
       <div id="auth-error-box" class="auth-status-banner" role="alert"></div>
@@ -237,7 +238,7 @@
           </div>
         </div>
 
-        <!-- Server-Signed Cryptographic Math Security Quiz -->
+        <!-- Simple Single + Single = Double Digit Server-Signed Math Security Quiz -->
         <div class="math-quiz-box">
           <div class="math-quiz-header">
             <span style="font-size:11px;font-weight:800;color:#7DD3FC;letter-spacing:0.5px;">🧮 ANTI-HACKER MATH QUIZ</span>
@@ -245,8 +246,8 @@
               ↻ Naya Sawal
             </button>
           </div>
-          <div class="math-question-pill mono" id="math-quiz-question">Loading Security Challenge...</div>
-          <input class="crystal-input mono" id="adm-math-ans" type="number" inputmode="numeric" required placeholder="Sahi jawab likhein (e.g. 95)" style="text-align:center;font-size:15px;" />
+          <div class="math-question-pill mono" id="math-quiz-question">Loading Quiz...</div>
+          <input class="crystal-input mono" id="adm-math-ans" type="tel" inputmode="numeric" maxlength="3" required placeholder="Double-digit jawab likhein (e.g. 15)" style="text-align:center;font-size:16px;" />
         </div>
 
         <button type="submit" id="btn-edge-login" class="btn-cinematic" style="width:100%;margin-top:4px;">
@@ -503,7 +504,7 @@
         <div class="section-kicker"><span>🛡️ FIREBASE FIRESTORE INTRUSION MONITOR</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Live Login & Blocked Attack History</h3>
         <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
-          Har login aur 5-attempt / 15-minute IP lockout directly Firebase Firestore me locked aur logged rehta hai.
+          Har login aur 5-attempt / 15-minute lockout directly Firebase Firestore me locked aur logged rehta hai.
         </p>
         <div id="admin-security-logs-list"></div>
       </section>
@@ -536,7 +537,7 @@
   <script>
     (() => {
       const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
-      const SESSION_KEY = 'rt_edge_admin_token_v3';
+      const SESSION_KEY = 'rt_edge_admin_token_v4';
       let sessionToken = '';
       try {
         sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
@@ -593,6 +594,7 @@
           submitBtn.textContent = `🔒 Locked (${timeStr})`;
           if (left <= 0) {
             clearInterval(lockoutCountdownTimer);
+            lockoutCountdownTimer = null;
             submitBtn.disabled = false;
             submitBtn.textContent = '🔐 Verify & Unlock Admin HQ →';
             showAuthError('');
@@ -607,11 +609,11 @@
 
       async function loadMathChallenge() {
         const qBox = document.getElementById('math-quiz-question');
-        qBox.textContent = 'Generating Security Quiz...';
+        qBox.textContent = 'Loading Quiz...';
         try {
           const res = await apiRequest('admin-challenge');
           currentChallengeToken = res.challengeToken || '';
-          qBox.textContent = res.question || '(9 × 8) + 14 = ?';
+          qBox.textContent = res.question || '8 + 7 = ?';
           updateAttemptsBadge(res.attemptsRemaining);
           if (res.locked && res.retryAfterSec > 0) {
             start15MinLockoutTimer(res.retryAfterSec);
@@ -722,7 +724,7 @@
         loadMathChallenge();
       }
 
-      // Edge Admin Login Submit (Math Quiz + 12-Char Strong Password)
+      // Edge Admin Login Submit (Simple Single+Single Math Quiz + 12-Char Strong Password)
       document.getElementById('admin-edge-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         showAuthError('');
@@ -737,7 +739,7 @@
         }
 
         btn.disabled = true;
-        btn.textContent = 'Verifying Quiz & Credentials...';
+        btn.textContent = 'Verifying Quiz & Password...';
 
         try {
           const res = await fetch('/api/admin-login', {
