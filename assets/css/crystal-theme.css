@@ -1,7 +1,7 @@
 /* ==========================================================================
    AGNI VOLT ELECTRONIC — ROYAL TANK
    Design 2: Hydro-Luxe Crystal Edition (Mobile + Laptop + Desktop Responsive)
-   Includes 5-Tab Bottom Bar + "More" Feature Drawer + Corporate GST Invoice
+   Includes 5-Tab Bottom Bar + "More" Feature Drawer + Clean Colourful Invoice
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
@@ -319,7 +319,7 @@ html[data-lang="hi"] .lang-pill-glider {
 }
 
 /* ==========================================================================
-   CINEMATIC GLOWING BUTTONS (60fps Rotating Aurora Border + Light Sweep)
+   ACTION BUTTONS (STORE CTA + NON-GLOWING SOLID COLOUR INVOICE BUTTONS)
    ========================================================================== */
 
 @property --glow-angle {
@@ -418,9 +418,50 @@ html[data-lang="hi"] .lang-pill-glider {
   box-shadow: 0 12px 26px -6px rgba(16, 185, 129, 0.42);
 }
 
+/* Solid Rich Colour Buttons Without Glowing / White Shimmer Wave (For Invoices & +6M Renewals) */
+.btn-amber-gold,
+[data-admin-offline-renew],
+.invoice-sheet .btn-cinematic {
+  box-shadow: none !important;
+  animation: none !important;
+}
+
 .btn-amber-gold {
-  background: linear-gradient(135deg, #B45309 0%, #D97706 50%, #F59E0B 100%);
-  box-shadow: 0 12px 26px -6px rgba(217, 119, 6, 0.42);
+  background: linear-gradient(135deg, #B45309 0%, #D97706 100%) !important;
+  color: #FFFFFF !important;
+}
+
+.invoice-sheet .btn-cinematic {
+  background: #0284C7;
+  color: #FFFFFF;
+}
+
+.invoice-sheet .btn-cinematic.btn-emerald {
+  background: #059669;
+  color: #FFFFFF;
+}
+
+.invoice-sheet .btn-cinematic.btn-amber-gold {
+  background: #D97706 !important;
+  color: #FFFFFF !important;
+}
+
+.btn-amber-gold::before,
+.btn-amber-gold::after,
+[data-admin-offline-renew]::before,
+[data-admin-offline-renew]::after,
+.invoice-sheet .btn-cinematic::before,
+.invoice-sheet .btn-cinematic::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+
+.btn-amber-gold:hover,
+[data-admin-offline-renew]:hover,
+.invoice-sheet .btn-cinematic:hover {
+  box-shadow: none !important;
+  filter: brightness(0.96);
 }
 
 .btn-secondary-crystal {
@@ -545,7 +586,7 @@ html[data-lang="hi"] .lang-pill-glider {
 
 /* ==========================================================================
    COLOURFUL EXECUTIVE TAX INVOICE & 6-MONTH WARRANTY CERTIFICATE
-   (Rich Multi-Color Design + Bottom QR Code & Website Search URL)
+   (Clean Solid Colour Design — Zero Glowing / Zero White Shimmer)
    ========================================================================== */
 
 .invoice-sheet {
@@ -553,7 +594,7 @@ html[data-lang="hi"] .lang-pill-glider {
   border-radius: 22px;
   overflow: hidden;
   border: 2px solid #0284C7;
-  box-shadow: 0 22px 48px -12px rgba(2, 132, 199, 0.26);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -571,14 +612,14 @@ html[data-lang="hi"] .lang-pill-glider {
 }
 
 .invoice-badge-pill {
-  background: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%);
+  background: #F59E0B;
   color: #0B192C;
   padding: 6px 13px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.6px;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+  box-shadow: none;
 }
 
 .invoice-id-strip {
@@ -607,16 +648,16 @@ html[data-lang="hi"] .lang-pill-glider {
 }
 
 .invoice-box {
-  background: linear-gradient(180deg, #F4F9FD 0%, #FFFFFF 100%);
-  border: 1.5px solid rgba(2, 132, 199, 0.2);
+  background: #F4F9FD;
+  border: 1.5px solid rgba(2, 132, 199, 0.22);
   border-radius: 15px;
   padding: 13px;
   font-size: 12.5px;
 }
 
 .invoice-box-emerald {
-  background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
-  border: 1.5px solid rgba(16, 185, 129, 0.32);
+  background: #ECFDF5;
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
 }
 
 .invoice-table-wrap {
@@ -634,7 +675,7 @@ html[data-lang="hi"] .lang-pill-glider {
 }
 
 .invoice-table th {
-  background: linear-gradient(90deg, #0369A1 0%, #0284C7 100%);
+  background: #0369A1;
   color: #FFFFFF;
   text-align: left;
   padding: 10px 11px;
@@ -662,7 +703,7 @@ html[data-lang="hi"] .lang-pill-glider {
 /* Bottom QR Code & Website Search Verification Footer Strip on Invoice */
 .invoice-bottom-verify {
   margin-top: 14px;
-  background: linear-gradient(135deg, #F0F9FF 0%, #E0F2FE 55%, #ECFDF5 100%);
+  background: #F0F9FF;
   border: 2px dashed #0284C7;
   border-radius: 16px;
   padding: 14px;
@@ -918,7 +959,7 @@ html[data-lang="hi"] .lang-pill-glider {
     display: none !important;
   }
   .invoice-sheet {
-    box-shadow: none;
+    box-shadow: none !important;
     border: 2px solid #0284C7;
     page-break-inside: avoid;
   }
