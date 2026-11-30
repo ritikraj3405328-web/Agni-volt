@@ -1,14 +1,19 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
- * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Direct Firebase Firestore Security + Live Health Diagnostics
- * + Simple Single+Single=Double Digit Anti-Tamper Math Quiz
- * + 12-Char Strong Password + Strict 5 Failed Attempts = 15-Minute Firebase Lockout
- * + All 12 Security Rules Intact & Uncut
+ * Zero-Secret Cloudflare Pages Serverless Security Backend (Full Edition)
+ * Features & Security Locks:
+ * 1. Zero-secret frontend (UPI ID, WhatsApp, Admin credentials never in HTML/JS)
+ * 2. Instant server-locked 6-month warranty timer upon invoice generation
+ * 3. Guaranteed unique separate Invoice No (AVE-...) & Serial No (RT-...)
+ * 4. ₹200 / 6-Month Extended Warranty Renewal with Chained Expiry & Anti-UTR-Replay
+ * 5. Strict expiry denial (blocks claims on expired warranties until ₹200 renewal)
+ * 6. Simple Single+Single=Double-digit Math Quiz + 12-char Strong Password + 5-Fail 15-Min Lockout
+ * 7. Full Admin HQ APIs (Invoices, Lifetime Vault, Orders/Courier, Inventory, Expenses/Profit, Mistri Partners, Apps, Coupons, Audit Logs)
  */
 
 const MAX_ADMIN_FAILED_ATTEMPTS = 5;
 const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
+const DEFAULT_RENEWAL_PRICE = 200;
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -37,7 +42,7 @@ function sanitizeText(input, maxLen = 140) {
     .slice(0, maxLen);
 }
 
-function cleanPlainMessage(input, maxLen = 600) {
+function cleanPlainMessage(input, maxLen = 650) {
   if (typeof input !== 'string') return '';
   return input.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, ' ').trim().slice(0, maxLen);
 }
@@ -52,7 +57,7 @@ function isStrong12CharPassword(pwd) {
 }
 
 function addExactSixMonthsUTC(timestampMs) {
-  const d = new Date(timestampMs);
+  const d = new Date(Number(timestampMs));
   const targetMonth = d.getUTCMonth() + 6;
   const originalDay = d.getUTCDate();
   d.setUTCMonth(targetMonth);
@@ -121,7 +126,7 @@ function getEdgeSigningSecret(env) {
   return String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret').trim();
 }
 
-// Create Simple Single-Digit + Single-Digit = Double-Digit Server-Signed Quiz (e.g. 7 + 8 = 15)
+// Create Simple Single-Digit + Single-Digit = Double-Digit Server-Signed Quiz
 async function createSignedMathChallenge(env) {
   let a = randomIntBetween(5, 9);
   let b = randomIntBetween(5, 9);
@@ -183,14 +188,12 @@ async function verifyAndConsumeMathChallenge(env, token, challengeToken, userAns
   }
   const parsedNum = parseInt(cleanedAns, 10);
 
-  // Verify mathematical answer FIRST before touching Firestore
   const expectedAnsHash = await hmacSign(secret, `MATH_ANS:${parsed.cid}:${parsedNum}`);
   const answerMatches = await timingSafeEqualStrings(parsed.ansHash, expectedAnsHash);
   if (!answerMatches) {
     return { valid: false, reason: 'WRONG_MATH_ANSWER' };
   }
 
-  // Atomic single-use lock in Firebase Firestore
   const writeRes = await fsCreateIfNotExistsDetailed(env, token, `used_challenges/${parsed.cid}`, {
     cid: parsed.cid,
     usedAtMs: Date.now(),
@@ -319,11 +322,15 @@ function toFirestoreFields(obj) {
     else if (Array.isArray(v)) {
       fields[k] = {
         arrayValue: {
-          values: v.map((item) =>
-            typeof item === 'number'
-              ? { integerValue: String(item) }
-              : { stringValue: String(item) }
-          ),
+          values: v.map((item) => {
+            if (item !== null && typeof item === 'object') {
+              return { mapValue: { fields: toFirestoreFields(item) } };
+            }
+            if (typeof item === 'number') {
+              return { integerValue: String(item) };
+            }
+            return { stringValue: String(item) };
+          }),
         },
       };
     } else if (typeof v === 'object') {
@@ -343,9 +350,11 @@ function fromFirestoreFields(fields = {}) {
     else if ('nullValue' in val) out[k] = null;
     else if ('mapValue' in val) out[k] = fromFirestoreFields(val.mapValue.fields || {});
     else if ('arrayValue' in val) {
-      out[k] = (val.arrayValue.values || []).map((x) =>
-        'stringValue' in x ? x.stringValue : Number(x.integerValue || x.doubleValue || 0)
-      );
+      out[k] = (val.arrayValue.values || []).map((x) => {
+        if ('mapValue' in x) return fromFirestoreFields(x.mapValue.fields || {});
+        if ('stringValue' in x) return x.stringValue;
+        return Number(x.integerValue || x.doubleValue || 0);
+      });
     }
   }
   return out;
@@ -441,6 +450,34 @@ async function fsDeleteDoc(env, token, path) {
     headers: { Authorization: `Bearer ${token}` },
   });
   return res.ok;
+}
+
+// Guaranteed Unique Separate Invoice ID & Product Serial Number Generator
+async function allocateUniqueOrderAndSerial(env, token) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const invoiceId = generateSecureId('AVE');
+    const serialNo = generateSecureId('RT');
+    if (invoiceId === serialNo) continue;
+
+    const [existingOrder, existingWarranty] = await Promise.all([
+      fsGetDoc(env, token, `orders/${invoiceId}`),
+      fsGetDoc(env, token, `warranties/${serialNo}`),
+    ]);
+
+    if (!existingOrder && !existingWarranty) {
+      return { invoiceId, serialNo };
+    }
+  }
+  throw new Error('Unable to allocate unique invoice/serial IDs. Please retry.');
+}
+
+async function allocateUniqueRenewalId(env, token) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const renewalId = generateSecureId('RNW');
+    const existing = await fsGetDoc(env, token, `warranty_renewals/${renewalId}`);
+    if (!existing) return renewalId;
+  }
+  throw new Error('Unable to allocate unique renewal invoice ID.');
 }
 
 // Security #9: Persistent Firebase Edge Brute-Force Rate Limiter
@@ -544,16 +581,33 @@ async function clearAdminFailedAttempts(env, token, ip) {
 
 async function getStoreSettings(env, token) {
   const saved = await fsGetDoc(env, token, 'config/public_store');
+  const rawRenewal = saved && typeof saved.renewalPrice === 'number' ? saved.renewalPrice : DEFAULT_RENEWAL_PRICE;
   return {
     basePrice: saved && typeof saved.basePrice === 'number' ? saved.basePrice : 900,
     gstPercent: saved && typeof saved.gstPercent === 'number' ? saved.gstPercent : 18,
     shippingCharge: saved && typeof saved.shippingCharge === 'number' ? saved.shippingCharge : 0,
+    renewalPrice: Math.max(50, rawRenewal),
     stockStatus: saved?.stockStatus || 'IN_STOCK',
+    stockCount: saved && typeof saved.stockCount === 'number' ? saved.stockCount : 120,
     announcement: saved?.announcement || 'Manual Start + Automatic Overflow Cut-Off • 6 Months Server-Locked Warranty',
     gstin: saved?.gstin || '10AABCA0000A1Z5',
     companyName: 'AGNI VOLT ELECTRONIC',
+    companyAddress: saved?.companyAddress || 'Patna, Bihar, India',
     productName: 'Royal Tank — Automatic Water Stopper (Manual Start + Auto Cut-Off)',
   };
+}
+
+function getMerchantUpiOrThrow(env) {
+  const fallbackUpi = env.SUPPORT_WHATSAPP ? `${String(env.SUPPORT_WHATSAPP).replace(/\D/g, '')}@naviaxis` : '';
+  const merchantUpi = String(env.MERCHANT_UPI_ID || fallbackUpi).trim();
+  if (!merchantUpi || !merchantUpi.includes('@')) {
+    throw new Error('UPI payment gateway not configured on server.');
+  }
+  const [upiUser, upiBank] = merchantUpi.split('@');
+  const maskedUpi = upiUser.length > 4
+    ? `${upiUser.slice(0, 4)}****${upiUser.slice(-2)}@${upiBank}`
+    : `****@${upiBank}`;
+  return { merchantUpi, maskedUpi };
 }
 
 async function computeServerOrderQuote(env, token, store, quantity, couponCode, consumeCoupon = false) {
@@ -621,7 +675,7 @@ export async function onRequest(context) {
     if (route === 'whatsapp-support' && request.method === 'GET') {
       const msg = cleanPlainMessage(
         url.searchParams.get('text') || 'Hello AGNI VOLT ELECTRONIC, I need help with Royal Tank.',
-        600
+        650
       );
       const waNumber = String(env.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
       if (!waNumber) return jsonResponse({ error: 'Support channel unavailable' }, 503);
@@ -635,7 +689,6 @@ export async function onRequest(context) {
       const lockState = await getAdminLoginLockState(env, token);
       const challenge = await createSignedMathChallenge(env);
 
-      // Verify Firebase Firestore read/write health right away
       const pingCheck = await fsSetDocDetailed(env, token, 'security_ratelimits/edge_ping', {
         lastPingAtMs: Date.now(),
       });
@@ -655,7 +708,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 1B. HARDENED FIREBASE-CONNECTED ADMIN LOGIN (Simple Math Quiz + 12-Char Strong Password + 5-Fail = 15-Min Block)
+    // 1B. HARDENED FIREBASE-CONNECTED ADMIN LOGIN
     if (route === 'admin-login' && request.method === 'POST') {
       const lockState = await getAdminLoginLockState(env, token);
       if (lockState.locked) {
@@ -688,7 +741,6 @@ export async function onRequest(context) {
       const challengeToken = String(body.challengeToken || '');
       const mathAnswer = body.mathAnswer;
 
-      // Step 1: Verify Server-Signed Math Quiz FIRST (Single-use in Firebase Firestore)
       const mathCheck = await verifyAndConsumeMathChallenge(env, token, challengeToken, mathAnswer);
       const nextChallenge = await createSignedMathChallenge(env);
 
@@ -723,7 +775,6 @@ export async function onRequest(context) {
         }, failInfo.locked ? 429 : 401);
       }
 
-      // Step 2: Enforce 12-Character Strong Password Length
       if (!inputEmail || inputPass.length < 12) {
         const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'PASSWORD_UNDER_12_CHARS');
         return jsonResponse({
@@ -737,7 +788,6 @@ export async function onRequest(context) {
         }, failInfo.locked ? 429 : 401);
       }
 
-      // Step 3: Constant-Time Email & Password Verification
       const emailMatch = await timingSafeEqualStrings(inputEmail, expectedEmail);
       const passMatch = await timingSafeEqualStrings(inputPass, expectedPass);
 
@@ -754,7 +804,6 @@ export async function onRequest(context) {
         }, failInfo.locked ? 429 : 401);
       }
 
-      // Step 4: Clear Failure Counter, Save Login Audit in Firebase & Issue 7-Day HMAC Session Token
       await clearAdminFailedAttempts(env, token, ip);
       await fsSetDoc(env, token, 'admin_registry/edge_super_admin', {
         role: 'SUPER_ADMIN',
@@ -805,22 +854,12 @@ export async function onRequest(context) {
       }
 
       const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, false);
-
-      const fallbackUpi = env.SUPPORT_WHATSAPP ? `${String(env.SUPPORT_WHATSAPP).replace(/\D/g, '')}@naviaxis` : '';
-      const merchantUpi = String(env.MERCHANT_UPI_ID || fallbackUpi).trim();
-      if (!merchantUpi || !merchantUpi.includes('@')) {
-        return jsonResponse({ error: 'UPI payment gateway not configured on server.' }, 503);
-      }
+      const { merchantUpi, maskedUpi } = getMerchantUpiOrThrow(env);
 
       const refNote = `RoyalTank x${quantity} (${customerName.slice(0, 18)})`;
       const amountFixed = Number(quote.grandTotal).toFixed(2);
       const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpi)}&pn=${encodeURIComponent('AGNI VOLT ELECTRONIC')}&am=${encodeURIComponent(amountFixed)}&cu=INR&tn=${encodeURIComponent(refNote)}`;
       const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(upiDeepLink)}`;
-
-      const [upiUser, upiBank] = merchantUpi.split('@');
-      const maskedUpi = upiUser.length > 4
-        ? `${upiUser.slice(0, 4)}****${upiUser.slice(-2)}@${upiBank}`
-        : `****@${upiBank}`;
 
       return jsonResponse({
         ok: true,
@@ -833,7 +872,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 4. SERVER-SIDE E-COMMERCE ORDER + ANTI-UTR-REPLAY + TAMPER-PROOF 6-MONTH WARRANTY
+    // 4. SERVER-SIDE E-COMMERCE ORDER + ANTI-UTR-REPLAY + INSTANT 6-MONTH WARRANTY START
     if (route === 'create-order' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'create_order', 10, 15 * 60 * 1000);
       if (!allowed) {
@@ -858,10 +897,8 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Please provide valid Name, 10-digit Mobile, Address, and 6-digit Pincode.' }, 400);
       }
 
-      if (paymentMode === 'ONLINE_UPI') {
-        if (!/^[0-9]{12}$/.test(utrNumber)) {
-          return jsonResponse({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' }, 400);
-        }
+      if (paymentMode === 'ONLINE_UPI' && !/^[0-9]{12}$/.test(utrNumber)) {
+        return jsonResponse({ error: 'Please enter a valid 12-digit UPI UTR / Reference Number.' }, 400);
       }
 
       const store = await getStoreSettings(env, token);
@@ -869,8 +906,8 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Product is currently out of stock.' }, 400);
       }
 
-      const invoiceId = generateSecureId('AVE');
-      const serialNo = generateSecureId('RT');
+      // Allocate guaranteed unique separate Invoice No & Serial No
+      const { invoiceId, serialNo } = await allocateUniqueOrderAndSerial(env, token);
       const serverCreatedAtMs = Date.now();
 
       if (paymentMode === 'ONLINE_UPI') {
@@ -878,6 +915,7 @@ export async function onRequest(context) {
           utrNumber,
           invoiceId,
           serialNo,
+          purpose: 'NEW_PRODUCT_ORDER',
           submittedAtMs: serverCreatedAtMs,
         });
         if (!utrRes.ok) {
@@ -889,6 +927,7 @@ export async function onRequest(context) {
       }
 
       const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, true);
+      // Warranty clock starts IMMEDIATELY at invoice generation timestamp
       const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
       const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
@@ -916,6 +955,8 @@ export async function onRequest(context) {
         utrNumber: paymentMode === 'ONLINE_UPI' ? utrNumber : '',
         paymentStatus,
         orderStatus: 'ORDER_PLACED',
+        courierName: '',
+        trackingId: '',
         sourceChannel: 'DIRECT_STORE',
         createdAtMs: serverCreatedAtMs,
         createdAtISO: new Date(serverCreatedAtMs).toISOString(),
@@ -927,6 +968,8 @@ export async function onRequest(context) {
         customerName,
         phoneLast4: phone.slice(-4),
         phoneHash: await hmacSign(getEdgeSigningSecret(env), phone),
+        address,
+        pincode,
         productName: store.productName,
         quantity,
         unitPrice: quote.unitPrice,
@@ -939,6 +982,8 @@ export async function onRequest(context) {
         paymentMode,
         utrNumber: paymentMode === 'ONLINE_UPI' ? utrNumber : '',
         warrantyMonths: 6,
+        renewalCount: 0,
+        renewalsHistory: [],
         sourceChannel: 'DIRECT_STORE',
         createdAtMs: serverCreatedAtMs,
         expiryAtMs: serverExpiryAtMs,
@@ -948,12 +993,23 @@ export async function onRequest(context) {
         permanentArchive: true,
       };
 
-      const orderSave = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, orderRecord);
-      const warrantySave = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
+      const orderSave = await fsCreateIfNotExistsDetailed(env, token, `orders/${invoiceId}`, orderRecord);
+      const warrantySave = await fsCreateIfNotExistsDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
       if (!orderSave.ok || !warrantySave.ok) {
         return jsonResponse({
-          error: `Database write failed (${orderSave.errorMessage || warrantySave.errorMessage}). Please try again.`,
+          error: `Database write failed (${orderSave.errorMessage || warrantySave.errorMessage}). Please retry.`,
         }, 503);
+      }
+
+      // Decrement live stock count safely
+      if (typeof store.stockCount === 'number' && store.stockCount > 0) {
+        const nextStock = Math.max(0, store.stockCount - quantity);
+        await fsSetDoc(env, token, 'config/public_store', {
+          ...store,
+          stockCount: nextStock,
+          stockStatus: nextStock === 0 ? 'OUT_OF_STOCK' : store.stockStatus,
+          updatedAtMs: serverCreatedAtMs,
+        });
       }
 
       const waSummary = [
@@ -964,7 +1020,7 @@ export async function onRequest(context) {
         `Product: Royal Tank Water Stopper x${quantity}`,
         `Amount: Rs.${quote.grandTotal} (Incl. ${quote.gstPercent}% GST)`,
         paymentMode === 'ONLINE_UPI' ? `Payment: ONLINE UPI (UTR: ${utrNumber})` : `Payment: Cash on Delivery (COD)`,
-        `Invoice ID: ${invoiceId}`,
+        `Invoice No: ${invoiceId}`,
         `Serial No: ${serialNo}`,
       ].join('\n');
 
@@ -974,18 +1030,60 @@ export async function onRequest(context) {
         ok: true,
         serverNowMs: serverCreatedAtMs,
         whatsappOrderUrl,
+        verifyPageUrl: `${url.origin}/warranty`,
         invoice: {
           ...warrantyRecord,
-          address,
-          pincode,
           gstin: store.gstin,
           companyName: store.companyName,
+          companyAddress: store.companyAddress,
           paymentStatus,
         },
       });
     }
 
-    // 5. ANTI-IDOR & RATE-LIMITED WARRANTY VERIFICATION (Security #2 & #9)
+    // 5A. INSTANT RUNNING TIMER PEEK (Proves timer started at invoice creation without exposing personal info)
+    if (route === 'warranty-timer-status' && request.method === 'POST') {
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'timer_peek', 30, 15 * 60 * 1000);
+      if (!allowed) {
+        return jsonResponse({ error: 'Too many requests. Please wait 15 minutes.' }, 429);
+      }
+
+      const body = await request.json();
+      const serialNo = sanitizeText(body.serialNo || '', 40).toUpperCase();
+      if (!serialNo) {
+        return jsonResponse({ error: 'Serial number required.' }, 400);
+      }
+
+      const doc = await fsGetDoc(env, token, `warranties/${serialNo}`);
+      if (!doc) {
+        return jsonResponse({ error: 'Serial number not found in server records.' }, 404);
+      }
+
+      const store = await getStoreSettings(env, token);
+      const serverNowMs = Date.now();
+      const remainingMs = Math.max(0, Number(doc.expiryAtMs) - serverNowMs);
+      const isExpired = remainingMs === 0;
+
+      return jsonResponse({
+        ok: true,
+        serverNowMs,
+        serialNo: doc.serialNo,
+        invoiceId: doc.invoiceId,
+        status: isExpired ? 'EXPIRED' : 'ACTIVE',
+        claimAllowed: !isExpired,
+        denialMessage: isExpired
+          ? `आपका 6-महीने का वारंटी प्लान एक्सपायर हो चुका है। सेवा जारी रखने या वारंटी क्लेम करने के लिए पहले ₹${store.renewalPrice} का 6-महीने का वारंटी रिन्यूअल प्लान खरीदें।`
+          : '',
+        createdAtMs: Number(doc.createdAtMs),
+        expiryAtMs: Number(doc.expiryAtMs),
+        remainingMs,
+        renewalCount: Number(doc.renewalCount || 0),
+        renewalPrice: store.renewalPrice,
+        requiresLast4ForFullBill: true,
+      });
+    }
+
+    // 5B. ANTI-IDOR FULL WARRANTY & INVOICE VERIFICATION (Requires Serial + Last 4 Digits or Signed QR)
     if (route === 'verify-warranty' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'verify_warranty', 15, 15 * 60 * 1000);
       if (!allowed) {
@@ -1009,22 +1107,35 @@ export async function onRequest(context) {
       const validByQr = qrSig && doc.qrSignature === qrSig;
       const validByPhone = phoneLast4.length === 4 && doc.phoneLast4 === phoneLast4;
       if (!validByQr && !validByPhone) {
-        return jsonResponse({ error: 'Verification failed. Mobile digits do not match.' }, 403);
+        return jsonResponse({ error: 'Verification failed. Mobile last 4 digits do not match.' }, 403);
       }
 
+      const store = await getStoreSettings(env, token);
       const serverNowMs = Date.now();
       const remainingMs = Math.max(0, Number(doc.expiryAtMs) - serverNowMs);
+      const isExpired = remainingMs === 0;
 
       return jsonResponse({
         ok: true,
         serverNowMs,
-        status: remainingMs === 0 ? 'EXPIRED' : 'ACTIVE',
+        status: isExpired ? 'EXPIRED' : 'ACTIVE',
+        claimAllowed: !isExpired,
+        denialMessage: isExpired
+          ? `आपका 6-महीने का वारंटी प्लान एक्सपायर हो चुका है। सेवा जारी रखने या वारंटी क्लेम करने के लिए पहले ₹${store.renewalPrice} का 6-महीने का वारंटी रिन्यूअल प्लान खरीदें।`
+          : '',
         remainingMs,
+        renewalPrice: store.renewalPrice,
+        verifyPageUrl: `${url.origin}/warranty`,
         warranty: {
           serialNo: doc.serialNo,
           invoiceId: doc.invoiceId,
           customerName: doc.customerName,
           phoneMasked: `XXXXXX${doc.phoneLast4}`,
+          address: doc.address || 'Verified Customer',
+          pincode: doc.pincode || '',
+          gstin: store.gstin,
+          companyName: store.companyName,
+          companyAddress: store.companyAddress,
           productName: doc.productName,
           quantity: doc.quantity,
           unitPrice: doc.unitPrice,
@@ -1037,11 +1148,200 @@ export async function onRequest(context) {
           paymentMode: doc.paymentMode || 'DIRECT',
           utrNumber: doc.utrNumber || '',
           warrantyMonths: doc.warrantyMonths,
+          renewalCount: Number(doc.renewalCount || 0),
+          renewalsHistory: Array.isArray(doc.renewalsHistory) ? doc.renewalsHistory : [],
           createdAtMs: doc.createdAtMs,
           expiryAtMs: doc.expiryAtMs,
           createdAtISO: doc.createdAtISO,
           expiryAtISO: doc.expiryAtISO,
           qrSignature: doc.qrSignature,
+        },
+      });
+    }
+
+    // 5C. ₹200 / 6-MONTH EXTENDED WARRANTY RENEWAL PAYMENT INTENT (Zero-Bypass Server Price)
+    if (route === 'warranty-renewal-intent' && request.method === 'POST') {
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'renewal_intent', 20, 15 * 60 * 1000);
+      if (!allowed) {
+        return jsonResponse({ error: 'Too many renewal requests. Please wait 15 minutes.' }, 429);
+      }
+
+      const body = await request.json();
+      const serialNo = sanitizeText(body.serialNo || '', 40).toUpperCase();
+      const phoneLast4 = String(body.phoneLast4 || '').replace(/\D/g, '');
+      const qrSig = sanitizeText(body.qrSig || '', 32);
+
+      if (!serialNo || (phoneLast4.length !== 4 && !qrSig)) {
+        return jsonResponse({ error: 'Enter Serial No and mobile last 4 digits to renew warranty.' }, 400);
+      }
+
+      const doc = await fsGetDoc(env, token, `warranties/${serialNo}`);
+      if (!doc) {
+        return jsonResponse({ error: 'Warranty record not found.' }, 404);
+      }
+
+      const validByQr = qrSig && doc.qrSignature === qrSig;
+      const validByPhone = phoneLast4.length === 4 && doc.phoneLast4 === phoneLast4;
+      if (!validByQr && !validByPhone) {
+        return jsonResponse({ error: 'Verification failed. Mobile digits do not match.' }, 403);
+      }
+
+      const store = await getStoreSettings(env, token);
+      const renewalPrice = Number(store.renewalPrice || DEFAULT_RENEWAL_PRICE);
+      const { merchantUpi, maskedUpi } = getMerchantUpiOrThrow(env);
+
+      // Compute preview of Chained 6-Month Expiry
+      const serverNowMs = Date.now();
+      const currentExpiryMs = Number(doc.expiryAtMs);
+      const chainStartMs = currentExpiryMs > serverNowMs ? currentExpiryMs : serverNowMs;
+      const projectedNewExpiryMs = addExactSixMonthsUTC(chainStartMs);
+
+      const refNote = `Warranty 6M Renew ${serialNo}`;
+      const amountFixed = renewalPrice.toFixed(2);
+      const upiDeepLink = `upi://pay?pa=${encodeURIComponent(merchantUpi)}&pn=${encodeURIComponent('AGNI VOLT ELECTRONIC')}&am=${encodeURIComponent(amountFixed)}&cu=INR&tn=${encodeURIComponent(refNote)}`;
+      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(upiDeepLink)}`;
+
+      return jsonResponse({
+        ok: true,
+        serverNowMs,
+        serialNo: doc.serialNo,
+        customerName: doc.customerName,
+        renewalPrice,
+        chainMode: currentExpiryMs > serverNowMs ? 'CHAINED_FROM_CURRENT_EXPIRY' : 'STARTED_FROM_PAYMENT_TIME',
+        chainStartMs,
+        projectedNewExpiryMs,
+        upiDeepLink,
+        qrCodeUrl,
+        maskedUpi,
+        merchantName: 'AGNI VOLT ELECTRONIC',
+      });
+    }
+
+    // 5D. COMPLETE ₹200 / 6-MONTH WARRANTY RENEWAL (Chained Expiry + Anti-UTR-Replay + Permanent Receipt)
+    if (route === 'renew-warranty' && request.method === 'POST') {
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'renew_warranty', 10, 15 * 60 * 1000);
+      if (!allowed) {
+        return jsonResponse({ error: 'Too many renewal attempts. Please wait 15 minutes.' }, 429);
+      }
+
+      const body = await request.json();
+      const serialNo = sanitizeText(body.serialNo || '', 40).toUpperCase();
+      const phoneLast4 = String(body.phoneLast4 || '').replace(/\D/g, '');
+      const qrSig = sanitizeText(body.qrSig || '', 32);
+      const utrNumber = String(body.utrNumber || '').replace(/\D/g, '');
+
+      if (!serialNo || (phoneLast4.length !== 4 && !qrSig)) {
+        return jsonResponse({ error: 'Serial Number and mobile last 4 digits required.' }, 400);
+      }
+      if (!/^[0-9]{12}$/.test(utrNumber)) {
+        return jsonResponse({ error: 'Please enter a valid 12-digit UPI UTR Number for ₹200 payment.' }, 400);
+      }
+
+      const doc = await fsGetDoc(env, token, `warranties/${serialNo}`);
+      if (!doc) {
+        return jsonResponse({ error: 'Warranty record not found.' }, 404);
+      }
+
+      const validByQr = qrSig && doc.qrSignature === qrSig;
+      const validByPhone = phoneLast4.length === 4 && doc.phoneLast4 === phoneLast4;
+      if (!validByQr && !validByPhone) {
+        return jsonResponse({ error: 'Verification failed. Mobile digits do not match.' }, 403);
+      }
+
+      const store = await getStoreSettings(env, token);
+      const renewalPrice = Number(store.renewalPrice || DEFAULT_RENEWAL_PRICE);
+      const serverNowMs = Date.now();
+      const renewalInvoiceId = await allocateUniqueRenewalId(env, token);
+
+      // Atomic Anti-UTR-Replay lock so nobody can reuse a UTR for free warranty extensions
+      const utrRes = await fsCreateIfNotExistsDetailed(env, token, `used_utrs/${utrNumber}`, {
+        utrNumber,
+        invoiceId: renewalInvoiceId,
+        serialNo,
+        purpose: 'WARRANTY_6M_RENEWAL',
+        amount: renewalPrice,
+        submittedAtMs: serverNowMs,
+      });
+
+      if (!utrRes.ok) {
+        if (utrRes.status === 409 || utrRes.status === 412) {
+          return jsonResponse({ error: 'This 12-digit UTR number has already been used. Duplicate UTR blocked.' }, 409);
+        }
+        return jsonResponse({ error: `Database Error (${utrRes.status}): ${utrRes.errorMessage}` }, 503);
+      }
+
+      // Chained 6-Month Expiry Calculation:
+      // If active, extends from existing expiryAtMs; if already expired, starts from payment verification timestamp!
+      const previousExpiryMs = Number(doc.expiryAtMs);
+      const chainStartMs = previousExpiryMs > serverNowMs ? previousExpiryMs : serverNowMs;
+      const newExpiryAtMs = addExactSixMonthsUTC(chainStartMs);
+      const nextRenewalCount = Number(doc.renewalCount || 0) + 1;
+
+      const renewalEntry = {
+        renewalInvoiceId,
+        serialNo,
+        originalInvoiceId: doc.invoiceId,
+        customerName: doc.customerName,
+        phoneLast4: doc.phoneLast4,
+        amountPaid: renewalPrice,
+        utrNumber,
+        paymentMode: 'ONLINE_UPI',
+        paymentStatus: 'UTR_SUBMITTED_VERIFYING',
+        chainStartMs,
+        newExpiryAtMs,
+        chainStartISO: new Date(chainStartMs).toISOString(),
+        newExpiryAtISO: new Date(newExpiryAtMs).toISOString(),
+        createdAtMs: serverNowMs,
+        createdAtISO: new Date(serverNowMs).toISOString(),
+      };
+
+      const existingHistory = Array.isArray(doc.renewalsHistory) ? doc.renewalsHistory : [];
+      const updatedHistory = [...existingHistory, renewalEntry];
+
+      const updatedWarranty = {
+        ...doc,
+        expiryAtMs: newExpiryAtMs,
+        expiryAtISO: new Date(newExpiryAtMs).toISOString(),
+        renewalCount: nextRenewalCount,
+        renewalsHistory: updatedHistory,
+        lastRenewalAtMs: serverNowMs,
+        lastRenewalUtr: utrNumber,
+        lastRenewalInvoiceId: renewalInvoiceId,
+      };
+
+      const wUpdate = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, updatedWarranty, doc._updateTime);
+      const rSave = await fsCreateIfNotExistsDetailed(env, token, `warranty_renewals/${renewalInvoiceId}`, renewalEntry);
+
+      if (!wUpdate.ok || !rSave.ok) {
+        return jsonResponse({
+          error: `Renewal save conflict (${wUpdate.errorMessage || rSave.errorMessage}). Please refresh and check.`,
+        }, 503);
+      }
+
+      const waSummary = [
+        `6-MONTH WARRANTY RENEWAL - ROYAL TANK (AGNI VOLT ELECTRONIC)`,
+        `Customer: ${doc.customerName} (XXXXXX${doc.phoneLast4})`,
+        `Serial No: ${serialNo}`,
+        `Renewal Receipt: ${renewalInvoiceId}`,
+        `Plan Amount: Rs.${renewalPrice} (6 Months Extended)`,
+        `UPI UTR: ${utrNumber}`,
+        `Valid From: ${new Date(chainStartMs).toLocaleDateString('en-IN')}`,
+        `New Expiry: ${new Date(newExpiryAtMs).toLocaleDateString('en-IN')}`,
+      ].join('\n');
+
+      const whatsappRenewalUrl = `/api/whatsapp-support?text=${encodeURIComponent(waSummary)}`;
+
+      return jsonResponse({
+        ok: true,
+        serverNowMs,
+        whatsappRenewalUrl,
+        renewalReceipt: renewalEntry,
+        warranty: {
+          ...updatedWarranty,
+          phoneMasked: `XXXXXX${doc.phoneLast4}`,
+          gstin: store.gstin,
+          companyName: store.companyName,
+          companyAddress: store.companyAddress,
         },
       });
     }
@@ -1095,7 +1395,7 @@ export async function onRequest(context) {
     // PROTECTED ADMIN ROUTES (/api/admin/*) — HMAC-SHA256 EDGE ROLE CHECK
     // =========================================================================
     if (route.startsWith('admin/')) {
-      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 150, 15 * 60 * 1000);
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 180, 15 * 60 * 1000);
       if (!allowed) return jsonResponse({ error: 'Admin rate limit exceeded' }, 429);
 
       const adminUser = await verifyAdminRequest(request, env);
@@ -1106,28 +1406,50 @@ export async function onRequest(context) {
       const adminSub = route.slice(6);
 
       if (adminSub === 'dashboard' && request.method === 'GET') {
-        const [settings, orders, warranties, apps, coupons, auditLogs] = await Promise.all([
+        const [
+          settings,
+          orders,
+          warranties,
+          renewals,
+          apps,
+          coupons,
+          inventory,
+          expenses,
+          partners,
+          auditLogs,
+        ] = await Promise.all([
           getStoreSettings(env, token),
-          fsListCollection(env, token, 'orders', 250),
-          fsListCollection(env, token, 'warranties', 250),
+          fsListCollection(env, token, 'orders', 300),
+          fsListCollection(env, token, 'warranties', 300),
+          fsListCollection(env, token, 'warranty_renewals', 200),
           fsListCollection(env, token, 'apps_links', 100),
-          fsListCollection(env, token, 'coupons', 50),
-          fsListCollection(env, token, 'admin_audit_logs', 40),
+          fsListCollection(env, token, 'coupons', 60),
+          fsListCollection(env, token, 'inventory_batches', 100),
+          fsListCollection(env, token, 'business_expenses', 150),
+          fsListCollection(env, token, 'partners', 100),
+          fsListCollection(env, token, 'admin_audit_logs', 50),
         ]);
+
         const serverNowMs = Date.now();
         const enrichedWarranties = warranties.map((w) => ({
           ...w,
+          remainingMs: Math.max(0, Number(w.expiryAtMs) - serverNowMs),
           liveStatus: Number(w.expiryAtMs) > serverNowMs ? 'ACTIVE' : 'EXPIRED',
         }));
 
         return jsonResponse({
           ok: true,
           serverNowMs,
+          verifyPageUrl: `${url.origin}/warranty`,
           settings,
           orders,
           warranties: enrichedWarranties,
+          renewals,
           apps,
           coupons,
+          inventory,
+          expenses,
+          partners,
           auditLogs,
         });
       }
@@ -1136,22 +1458,28 @@ export async function onRequest(context) {
         const body = await request.json();
         const current = await getStoreSettings(env, token);
         const basePrice = Math.max(1, Math.min(100000, Math.round(Number(body.basePrice ?? current.basePrice))));
+        const renewalPrice = Math.max(50, Math.min(10000, Math.round(Number(body.renewalPrice ?? current.renewalPrice))));
         const gstPercent = Math.max(0, Math.min(50, Math.round(Number(body.gstPercent ?? current.gstPercent))));
         const shippingCharge = Math.max(0, Math.min(5000, Math.round(Number(body.shippingCharge ?? current.shippingCharge))));
+        const stockCount = Math.max(0, Math.min(100000, Math.round(Number(body.stockCount ?? current.stockCount))));
         const stockStatus = ['IN_STOCK', 'LIMITED_STOCK', 'OUT_OF_STOCK'].includes(body.stockStatus)
           ? body.stockStatus
           : current.stockStatus;
         const announcement = sanitizeText(body.announcement ?? current.announcement, 200);
         const gstin = sanitizeText(body.gstin ?? current.gstin, 20).toUpperCase();
+        const companyAddress = sanitizeText(body.companyAddress ?? current.companyAddress, 140);
 
         const updated = {
           ...current,
           basePrice,
+          renewalPrice,
           gstPercent,
           shippingCharge,
+          stockCount,
           stockStatus,
           announcement,
           gstin,
+          companyAddress,
           updatedAtMs: Date.now(),
         };
         const saveRes = await fsSetDocDetailed(env, token, 'config/public_store', updated);
@@ -1167,6 +1495,7 @@ export async function onRequest(context) {
         const customerName = sanitizeText(body.customerName, 80);
         const phone = String(body.phone || '').replace(/\D/g, '');
         const address = sanitizeText(body.address || 'Patna, Bihar', 240);
+        const pincode = String(body.pincode || '800001').replace(/\D/g, '').slice(0, 6);
         const quantity = Math.max(1, Math.min(50, parseInt(body.quantity || '1', 10)));
         const channel = sanitizeText(body.channel || 'OFFLINE_DIRECT', 30).toUpperCase();
 
@@ -1174,10 +1503,11 @@ export async function onRequest(context) {
           return jsonResponse({ error: 'Valid customer name and 10-digit phone required.' }, 400);
         }
 
+        // Guaranteed unique separate Invoice No & Serial No
+        const { invoiceId, serialNo } = await allocateUniqueOrderAndSerial(env, token);
         const serverCreatedAtMs = Date.now();
+        // Immediate 6-Month Server Timer Activation upon invoice generation
         const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
-        const invoiceId = generateSecureId('AVE');
-        const serialNo = generateSecureId('RT');
         const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
         const discountAmount = 0;
@@ -1192,6 +1522,8 @@ export async function onRequest(context) {
           customerName,
           phoneLast4: phone.slice(-4),
           phoneHash: await hmacSign(getEdgeSigningSecret(env), phone),
+          address,
+          pincode,
           productName: store.productName,
           quantity,
           unitPrice: store.basePrice,
@@ -1204,6 +1536,8 @@ export async function onRequest(context) {
           paymentMode: channel,
           utrNumber: '',
           warrantyMonths: 6,
+          renewalCount: 0,
+          renewalsHistory: [],
           sourceChannel: channel,
           createdAtMs: serverCreatedAtMs,
           expiryAtMs: serverExpiryAtMs,
@@ -1213,20 +1547,95 @@ export async function onRequest(context) {
           permanentArchive: true,
         };
 
-        const wSave = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
-        const oSave = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, {
+        const wSave = await fsCreateIfNotExistsDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
+        const oSave = await fsCreateIfNotExistsDetailed(env, token, `orders/${invoiceId}`, {
           ...warrantyRecord,
           phone,
-          address,
           paymentStatus: 'PAID_VERIFIED',
           orderStatus: 'DELIVERED',
+          courierName: '',
+          trackingId: '',
         });
 
         if (!wSave.ok || !oSave.ok) {
           return jsonResponse({ error: `Firestore Error: ${wSave.errorMessage || oSave.errorMessage}` }, 503);
         }
 
-        return jsonResponse({ ok: true, invoice: { ...warrantyRecord, address, gstin: store.gstin } });
+        return jsonResponse({
+          ok: true,
+          verifyPageUrl: `${url.origin}/warranty`,
+          invoice: {
+            ...warrantyRecord,
+            phone,
+            gstin: store.gstin,
+            companyName: store.companyName,
+            companyAddress: store.companyAddress,
+          },
+        });
+      }
+
+      // Admin Offline / Cash ₹200 6-Month Warranty Renewal
+      if (adminSub === 'renew-warranty-offline' && request.method === 'POST') {
+        const body = await request.json();
+        const serialNo = sanitizeText(body.serialNo || '', 40).toUpperCase();
+        const paymentNote = sanitizeText(body.paymentNote || 'OFFLINE_CASH_200', 40);
+
+        if (!serialNo) {
+          return jsonResponse({ error: 'Serial number required.' }, 400);
+        }
+
+        const doc = await fsGetDoc(env, token, `warranties/${serialNo}`);
+        if (!doc) {
+          return jsonResponse({ error: 'Warranty record not found.' }, 404);
+        }
+
+        const store = await getStoreSettings(env, token);
+        const renewalPrice = Number(store.renewalPrice || DEFAULT_RENEWAL_PRICE);
+        const serverNowMs = Date.now();
+        const renewalInvoiceId = await allocateUniqueRenewalId(env, token);
+
+        const previousExpiryMs = Number(doc.expiryAtMs);
+        const chainStartMs = previousExpiryMs > serverNowMs ? previousExpiryMs : serverNowMs;
+        const newExpiryAtMs = addExactSixMonthsUTC(chainStartMs);
+        const nextRenewalCount = Number(doc.renewalCount || 0) + 1;
+
+        const renewalEntry = {
+          renewalInvoiceId,
+          serialNo,
+          originalInvoiceId: doc.invoiceId,
+          customerName: doc.customerName,
+          phoneLast4: doc.phoneLast4,
+          amountPaid: renewalPrice,
+          utrNumber: paymentNote,
+          paymentMode: 'ADMIN_OFFLINE_VERIFIED',
+          paymentStatus: 'PAID_VERIFIED',
+          chainStartMs,
+          newExpiryAtMs,
+          chainStartISO: new Date(chainStartMs).toISOString(),
+          newExpiryAtISO: new Date(newExpiryAtMs).toISOString(),
+          createdAtMs: serverNowMs,
+          createdAtISO: new Date(serverNowMs).toISOString(),
+        };
+
+        const existingHistory = Array.isArray(doc.renewalsHistory) ? doc.renewalsHistory : [];
+        const updatedWarranty = {
+          ...doc,
+          expiryAtMs: newExpiryAtMs,
+          expiryAtISO: new Date(newExpiryAtMs).toISOString(),
+          renewalCount: nextRenewalCount,
+          renewalsHistory: [...existingHistory, renewalEntry],
+          lastRenewalAtMs: serverNowMs,
+          lastRenewalUtr: paymentNote,
+          lastRenewalInvoiceId: renewalInvoiceId,
+        };
+
+        const wSave = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, updatedWarranty, doc._updateTime);
+        const rSave = await fsCreateIfNotExistsDetailed(env, token, `warranty_renewals/${renewalInvoiceId}`, renewalEntry);
+        if (!wSave.ok || !rSave.ok) {
+          return jsonResponse({ error: `Firestore Error: ${wSave.errorMessage || rSave.errorMessage}` }, 503);
+        }
+
+        return jsonResponse({ ok: true, renewalReceipt: renewalEntry, warranty: updatedWarranty });
       }
 
       if (adminSub === 'update-order' && request.method === 'POST') {
@@ -1242,6 +1651,8 @@ export async function onRequest(context) {
           ...order,
           orderStatus: allowedOrderStatuses.includes(body.orderStatus) ? body.orderStatus : order.orderStatus,
           paymentStatus: allowedPayStatuses.includes(body.paymentStatus) ? body.paymentStatus : order.paymentStatus,
+          courierName: sanitizeText(body.courierName ?? order.courierName ?? '', 50),
+          trackingId: sanitizeText(body.trackingId ?? order.trackingId ?? '', 60),
           updatedAtMs: Date.now(),
         };
         const saveRes = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, updated);
@@ -1249,6 +1660,112 @@ export async function onRequest(context) {
           return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
         }
         return jsonResponse({ ok: true, order: updated });
+      }
+
+      // Inventory & Batch Stock Tracker
+      if (adminSub === 'save-inventory' && request.method === 'POST') {
+        const body = await request.json();
+        if (body.deleteId) {
+          await fsDeleteDoc(env, token, `inventory_batches/${sanitizeText(body.deleteId, 40)}`);
+          return jsonResponse({ ok: true });
+        }
+        const id = sanitizeText(body.id || '', 40) || generateSecureId('INV');
+        const itemName = sanitizeText(body.itemName || '', 80);
+        const batchCode = sanitizeText(body.batchCode || '', 40).toUpperCase();
+        const unitsAvailable = Math.max(0, Math.min(100000, Math.round(Number(body.unitsAvailable || 0))));
+        const unitCost = Math.max(0, Math.min(100000, Math.round(Number(body.unitCost || 0))));
+        const notes = sanitizeText(body.notes || '', 140);
+
+        if (!itemName) {
+          return jsonResponse({ error: 'Item / Batch name required.' }, 400);
+        }
+
+        const doc = {
+          id,
+          itemName,
+          batchCode: batchCode || 'BATCH-01',
+          unitsAvailable,
+          unitCost,
+          notes,
+          updatedAtMs: Date.now(),
+        };
+        const saveRes = await fsSetDocDetailed(env, token, `inventory_batches/${id}`, doc);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
+        return jsonResponse({ ok: true, item: doc });
+      }
+
+      // Business Expense & Net Profit Khata
+      if (adminSub === 'save-expense' && request.method === 'POST') {
+        const body = await request.json();
+        if (body.deleteId) {
+          await fsDeleteDoc(env, token, `business_expenses/${sanitizeText(body.deleteId, 40)}`);
+          return jsonResponse({ ok: true });
+        }
+        const id = generateSecureId('EXP');
+        const title = sanitizeText(body.title || '', 80);
+        const category = sanitizeText(body.category || 'Components', 40);
+        const amount = Math.max(1, Math.min(1000000, Math.round(Number(body.amount || 0))));
+        const note = sanitizeText(body.note || '', 140);
+
+        if (!title || amount < 1) {
+          return jsonResponse({ error: 'Valid expense title and amount required.' }, 400);
+        }
+
+        const now = Date.now();
+        const expDoc = {
+          id,
+          title,
+          category,
+          amount,
+          note,
+          createdAtMs: now,
+          createdAtISO: new Date(now).toISOString(),
+        };
+        const saveRes = await fsSetDocDetailed(env, token, `business_expenses/${id}`, expDoc);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
+        return jsonResponse({ ok: true, expense: expDoc });
+      }
+
+      // Electrician / Mistri & Dealer Partner Commission Ledger
+      if (adminSub === 'save-partner' && request.method === 'POST') {
+        const body = await request.json();
+        if (body.deleteId) {
+          await fsDeleteDoc(env, token, `partners/${sanitizeText(body.deleteId, 40)}`);
+          return jsonResponse({ ok: true });
+        }
+        const id = sanitizeText(body.id || '', 40) || generateSecureId('PTR');
+        const name = sanitizeText(body.name || '', 80);
+        const phone = String(body.phone || '').replace(/\D/g, '').slice(0, 10);
+        const area = sanitizeText(body.area || '', 80);
+        const referralCode = sanitizeText(body.referralCode || '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const installationsCount = Math.max(0, Math.min(10000, Math.round(Number(body.installationsCount || 0))));
+        const commissionEarned = Math.max(0, Math.min(1000000, Math.round(Number(body.commissionEarned || 0))));
+        const commissionPaid = Math.max(0, Math.min(1000000, Math.round(Number(body.commissionPaid || 0))));
+
+        if (!name) {
+          return jsonResponse({ error: 'Partner / Mistri name required.' }, 400);
+        }
+
+        const partnerDoc = {
+          id,
+          name,
+          phone,
+          area,
+          referralCode,
+          installationsCount,
+          commissionEarned,
+          commissionPaid,
+          updatedAtMs: Date.now(),
+        };
+        const saveRes = await fsSetDocDetailed(env, token, `partners/${id}`, partnerDoc);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
+        return jsonResponse({ ok: true, partner: partnerDoc });
       }
 
       if (adminSub === 'save-app-link' && request.method === 'POST') {
@@ -1288,6 +1805,11 @@ export async function onRequest(context) {
 
       if (adminSub === 'save-coupon' && request.method === 'POST') {
         const body = await request.json();
+        if (body.deleteCode) {
+          await fsDeleteDoc(env, token, `coupons/${sanitizeText(body.deleteCode, 20).toUpperCase()}`);
+          return jsonResponse({ ok: true });
+        }
+
         const code = sanitizeText(body.code || '', 20).toUpperCase().replace(/[^A-Z0-9]/g, '');
         const flatDiscount = Math.max(10, Math.min(500, Math.round(Number(body.flatDiscount || 50))));
         const usesLeft = Math.max(1, Math.min(1000, Math.round(Number(body.usesLeft || 25))));
