@@ -1,14 +1,8 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend (Full Edition)
- * Features & Security Locks:
- * 1. Zero-secret frontend (UPI ID, WhatsApp, Admin credentials never in HTML/JS)
- * 2. Instant server-locked 6-month warranty timer upon invoice generation
- * 3. Guaranteed unique separate Invoice No (AVE-...) & Serial No (RT-...)
- * 4. ₹200 / 6-Month Extended Warranty Renewal with Chained Expiry & Anti-UTR-Replay
- * 5. Strict expiry denial (blocks claims on expired warranties until ₹200 renewal)
- * 6. Simple Single+Single=Double-digit Math Quiz + 12-char Strong Password + 5-Fail 15-Min Lockout
- * 7. Full Admin HQ APIs (Invoices, Lifetime Vault, Orders/Courier, Inventory, Expenses/Profit, Mistri Partners, Apps, Coupons, Audit Logs)
+ * Company: AGNI VOLT ELECTRONIC | Proprietor: Prem Raj
+ * Address: Kumhrar Chak Par, Behind Kumhrar Park, Patna, Bihar
  */
 
 const MAX_ADMIN_FAILED_ATTEMPTS = 5;
@@ -592,7 +586,8 @@ async function getStoreSettings(env, token) {
     announcement: saved?.announcement || 'Manual Start + Automatic Overflow Cut-Off • 6 Months Server-Locked Warranty',
     gstin: saved?.gstin || '10AABCA0000A1Z5',
     companyName: 'AGNI VOLT ELECTRONIC',
-    companyAddress: saved?.companyAddress || 'Patna, Bihar, India',
+    proprietorName: 'Prem Raj',
+    companyAddress: saved?.companyAddress || 'Kumhrar Chak Par, Behind Kumhrar Park, Patna, Bihar',
     productName: 'Royal Tank — Automatic Water Stopper (Manual Start + Auto Cut-Off)',
   };
 }
@@ -832,7 +827,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 3. SERVER-COMPUTED UPI PAYMENT INTENT (Auto-Amount Deep Link + Desktop QR)
+    // 3. SERVER-COMPUTED UPI PAYMENT INTENT
     if (route === 'upi-intent' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'upi_intent', 25, 15 * 60 * 1000);
       if (!allowed) {
@@ -906,7 +901,6 @@ export async function onRequest(context) {
         return jsonResponse({ error: 'Product is currently out of stock.' }, 400);
       }
 
-      // Allocate guaranteed unique separate Invoice No & Serial No
       const { invoiceId, serialNo } = await allocateUniqueOrderAndSerial(env, token);
       const serverCreatedAtMs = Date.now();
 
@@ -927,7 +921,6 @@ export async function onRequest(context) {
       }
 
       const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, true);
-      // Warranty clock starts IMMEDIATELY at invoice generation timestamp
       const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
       const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
@@ -1001,7 +994,6 @@ export async function onRequest(context) {
         }, 503);
       }
 
-      // Decrement live stock count safely
       if (typeof store.stockCount === 'number' && store.stockCount > 0) {
         const nextStock = Math.max(0, store.stockCount - quantity);
         await fsSetDoc(env, token, 'config/public_store', {
@@ -1026,22 +1018,28 @@ export async function onRequest(context) {
 
       const whatsappOrderUrl = `/api/whatsapp-support?text=${encodeURIComponent(waSummary)}`;
 
+      // Return privacy-protected invoice payload (phone masked, street address excluded)
+      const { address: _omitAddr, phoneHash: _omitHash, ...safeWarrantyFields } = warrantyRecord;
+
       return jsonResponse({
         ok: true,
         serverNowMs: serverCreatedAtMs,
         whatsappOrderUrl,
         verifyPageUrl: `${url.origin}/warranty`,
         invoice: {
-          ...warrantyRecord,
+          ...safeWarrantyFields,
+          phoneMasked: `XXXXXX${phone.slice(-4)}`,
+          publicLocation: `Verified Buyer (PIN: ${pincode}) • Personal Address Protected`,
           gstin: store.gstin,
           companyName: store.companyName,
+          proprietorName: store.proprietorName,
           companyAddress: store.companyAddress,
           paymentStatus,
         },
       });
     }
 
-    // 5A. INSTANT RUNNING TIMER PEEK (Proves timer started at invoice creation without exposing personal info)
+    // 5A. INSTANT RUNNING TIMER PEEK (Zero personal data exposed)
     if (route === 'warranty-timer-status' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'timer_peek', 30, 15 * 60 * 1000);
       if (!allowed) {
@@ -1083,7 +1081,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 5B. ANTI-IDOR FULL WARRANTY & INVOICE VERIFICATION (Requires Serial + Last 4 Digits or Signed QR)
+    // 5B. ANTI-IDOR FULL WARRANTY & INVOICE VERIFICATION (Strictly Masks Customer Phone & Street Address)
     if (route === 'verify-warranty' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'verify_warranty', 15, 15 * 60 * 1000);
       if (!allowed) {
@@ -1130,11 +1128,14 @@ export async function onRequest(context) {
           serialNo: doc.serialNo,
           invoiceId: doc.invoiceId,
           customerName: doc.customerName,
+          phoneLast4: doc.phoneLast4,
           phoneMasked: `XXXXXX${doc.phoneLast4}`,
-          address: doc.address || 'Verified Customer',
-          pincode: doc.pincode || '',
+          publicLocation: doc.pincode
+            ? `Verified Buyer (PIN: ${doc.pincode}) • Personal Address Protected`
+            : 'Verified Buyer • Personal Address Protected',
           gstin: store.gstin,
           companyName: store.companyName,
+          proprietorName: store.proprietorName,
           companyAddress: store.companyAddress,
           productName: doc.productName,
           quantity: doc.quantity,
@@ -1159,7 +1160,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 5C. ₹200 / 6-MONTH EXTENDED WARRANTY RENEWAL PAYMENT INTENT (Zero-Bypass Server Price)
+    // 5C. ₹200 / 6-MONTH EXTENDED WARRANTY RENEWAL PAYMENT INTENT
     if (route === 'warranty-renewal-intent' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'renewal_intent', 20, 15 * 60 * 1000);
       if (!allowed) {
@@ -1190,7 +1191,6 @@ export async function onRequest(context) {
       const renewalPrice = Number(store.renewalPrice || DEFAULT_RENEWAL_PRICE);
       const { merchantUpi, maskedUpi } = getMerchantUpiOrThrow(env);
 
-      // Compute preview of Chained 6-Month Expiry
       const serverNowMs = Date.now();
       const currentExpiryMs = Number(doc.expiryAtMs);
       const chainStartMs = currentExpiryMs > serverNowMs ? currentExpiryMs : serverNowMs;
@@ -1217,7 +1217,7 @@ export async function onRequest(context) {
       });
     }
 
-    // 5D. COMPLETE ₹200 / 6-MONTH WARRANTY RENEWAL (Chained Expiry + Anti-UTR-Replay + Permanent Receipt)
+    // 5D. COMPLETE ₹200 / 6-MONTH WARRANTY RENEWAL
     if (route === 'renew-warranty' && request.method === 'POST') {
       const allowed = await enforceEdgeRateLimit(env, token, ip, 'renew_warranty', 10, 15 * 60 * 1000);
       if (!allowed) {
@@ -1253,7 +1253,6 @@ export async function onRequest(context) {
       const serverNowMs = Date.now();
       const renewalInvoiceId = await allocateUniqueRenewalId(env, token);
 
-      // Atomic Anti-UTR-Replay lock so nobody can reuse a UTR for free warranty extensions
       const utrRes = await fsCreateIfNotExistsDetailed(env, token, `used_utrs/${utrNumber}`, {
         utrNumber,
         invoiceId: renewalInvoiceId,
@@ -1270,8 +1269,6 @@ export async function onRequest(context) {
         return jsonResponse({ error: `Database Error (${utrRes.status}): ${utrRes.errorMessage}` }, 503);
       }
 
-      // Chained 6-Month Expiry Calculation:
-      // If active, extends from existing expiryAtMs; if already expired, starts from payment verification timestamp!
       const previousExpiryMs = Number(doc.expiryAtMs);
       const chainStartMs = previousExpiryMs > serverNowMs ? previousExpiryMs : serverNowMs;
       const newExpiryAtMs = addExactSixMonthsUTC(chainStartMs);
@@ -1330,6 +1327,7 @@ export async function onRequest(context) {
       ].join('\n');
 
       const whatsappRenewalUrl = `/api/whatsapp-support?text=${encodeURIComponent(waSummary)}`;
+      const { address: _omitAddr, phoneHash: _omitHash, ...safeUpdatedFields } = updatedWarranty;
 
       return jsonResponse({
         ok: true,
@@ -1337,16 +1335,20 @@ export async function onRequest(context) {
         whatsappRenewalUrl,
         renewalReceipt: renewalEntry,
         warranty: {
-          ...updatedWarranty,
+          ...safeUpdatedFields,
           phoneMasked: `XXXXXX${doc.phoneLast4}`,
+          publicLocation: doc.pincode
+            ? `Verified Buyer (PIN: ${doc.pincode}) • Personal Address Protected`
+            : 'Verified Buyer • Personal Address Protected',
           gstin: store.gstin,
           companyName: store.companyName,
+          proprietorName: store.proprietorName,
           companyAddress: store.companyAddress,
         },
       });
     }
 
-    // 6. SIGNED PAYMENT WEBHOOK (Security #6)
+    // 6. SIGNED PAYMENT WEBHOOK
     if (route === 'payment-webhook' && request.method === 'POST') {
       const signature = request.headers.get('X-Webhook-Signature') || '';
       const rawBody = await request.text();
@@ -1503,10 +1505,8 @@ export async function onRequest(context) {
           return jsonResponse({ error: 'Valid customer name and 10-digit phone required.' }, 400);
         }
 
-        // Guaranteed unique separate Invoice No & Serial No
         const { invoiceId, serialNo } = await allocateUniqueOrderAndSerial(env, token);
         const serverCreatedAtMs = Date.now();
-        // Immediate 6-Month Server Timer Activation upon invoice generation
         const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
         const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
@@ -1561,20 +1561,23 @@ export async function onRequest(context) {
           return jsonResponse({ error: `Firestore Error: ${wSave.errorMessage || oSave.errorMessage}` }, 503);
         }
 
+        const { address: _omitAddr, phoneHash: _omitHash, ...safeManualFields } = warrantyRecord;
+
         return jsonResponse({
           ok: true,
           verifyPageUrl: `${url.origin}/warranty`,
           invoice: {
-            ...warrantyRecord,
-            phone,
+            ...safeManualFields,
+            phoneMasked: `XXXXXX${phone.slice(-4)}`,
+            publicLocation: `Verified Buyer (PIN: ${pincode}) • Personal Address Protected`,
             gstin: store.gstin,
             companyName: store.companyName,
+            proprietorName: store.proprietorName,
             companyAddress: store.companyAddress,
           },
         });
       }
 
-      // Admin Offline / Cash ₹200 6-Month Warranty Renewal
       if (adminSub === 'renew-warranty-offline' && request.method === 'POST') {
         const body = await request.json();
         const serialNo = sanitizeText(body.serialNo || '', 40).toUpperCase();
@@ -1662,7 +1665,6 @@ export async function onRequest(context) {
         return jsonResponse({ ok: true, order: updated });
       }
 
-      // Inventory & Batch Stock Tracker
       if (adminSub === 'save-inventory' && request.method === 'POST') {
         const body = await request.json();
         if (body.deleteId) {
@@ -1696,7 +1698,6 @@ export async function onRequest(context) {
         return jsonResponse({ ok: true, item: doc });
       }
 
-      // Business Expense & Net Profit Khata
       if (adminSub === 'save-expense' && request.method === 'POST') {
         const body = await request.json();
         if (body.deleteId) {
@@ -1730,7 +1731,6 @@ export async function onRequest(context) {
         return jsonResponse({ ok: true, expense: expDoc });
       }
 
-      // Electrician / Mistri & Dealer Partner Commission Ledger
       if (adminSub === 'save-partner' && request.method === 'POST') {
         const body = await request.json();
         if (body.deleteId) {
