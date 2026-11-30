@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Royal Tank — Automatic Water Stopper | AGNI VOLT ELECTRONIC</title>
-  <meta name="description" content="Royal Tank Automatic Water Stopper by AGNI VOLT ELECTRONIC. Manual Start + Automatic Overflow Cut-Off with 6 Months Server-Locked Warranty & Instant GST Invoice." />
+  <meta name="description" content="Royal Tank Automatic Water Stopper by AGNI VOLT ELECTRONIC (Prem Raj), Kumhrar, Patna. Manual Start + Automatic Overflow Cut-Off with 6 Months Server-Locked Warranty." />
   <meta name="theme-color" content="#0284C7" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="stylesheet" href="/assets/css/crystal-theme.css" />
@@ -32,6 +32,7 @@
       border: 1px solid rgba(2, 132, 199, 0.16);
       border-radius: 14px;
       padding: 11px 12px;
+      min-width: 0;
     }
     .mini-spec-title {
       font-size: 12px;
@@ -122,7 +123,7 @@
     <div class="header-inner">
       <a href="/" class="brand-lockup">
         <div class="brand-emblem" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
           </svg>
         </div>
@@ -161,7 +162,7 @@
             <span class="pulse-dot"></span>
             <span id="stock-badge-text">IN STOCK • READY TO DISPATCH</span>
           </div>
-          <h1 style="font-size:24px;font-weight:800;line-height:1.22;letter-spacing:-0.4px;">
+          <h1 style="font-size:23px;font-weight:800;line-height:1.22;letter-spacing:-0.4px;">
             <span class="en-only">Royal Tank — Automatic Water Stopper (Manual Start + Auto Cut-Off)</span>
             <span class="hi-only">रॉयल टैंक — ऑटोमैटिक वाटर स्टॉपर (मैनुअल स्टार्ट + ऑटो कट-ऑफ)</span>
           </h1>
@@ -194,8 +195,8 @@
           <div style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:#7DD3FC;">
             FACTORY DIRECT PRICE • GST INVOICE INCLUDED
           </div>
-          <div style="margin-top:8px;display:flex;align-items:baseline;gap:8px;">
-            <span class="mono odometer-wrap" style="font-size:34px;font-weight:800;color:#FFFFFF;">
+          <div style="margin-top:8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+            <span class="mono odometer-wrap" style="font-size:32px;font-weight:800;color:#FFFFFF;">
               ₹<span id="hero-base-price" class="odometer-value">900</span>
             </span>
             <span style="font-size:13px;color:#BAE6FD;font-weight:700;">
@@ -204,14 +205,14 @@
           </div>
           <div style="font-size:12px;color:#E0F2FE;margin-top:8px;line-height:1.5;">
             ✔ Separate Unique Invoice No & Serial No<br/>
-            ✔ Instant 6-Month Tamper-Proof Warranty QR<br/>
+            ✔ Digitally Signed Bill by AGNI VOLT ELECTRONIC<br/>
             ✔ Easy ₹200 / 6-Month Warranty Extension Anytime
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;">
-            <a href="#checkout-section" class="btn-cinematic" style="flex:1;min-width:160px;">
+            <a href="#checkout-section" class="btn-cinematic" style="flex:1;min-width:155px;">
               🛒 Order & Get GST Bill →
             </a>
-            <a href="/warranty" class="btn-secondary-crystal" style="padding:12px 14px;font-size:12.5px;">
+            <a href="/warranty" class="btn-secondary-crystal" style="padding:11px 14px;font-size:12.5px;">
               🛡️ Check / Renew Warranty
             </a>
           </div>
@@ -230,11 +231,10 @@
         <span class="hi-only">रॉयल टैंक ऑर्डर करें और 6-महीने की वारंटी तुरंत एक्टिवेट करें</span>
       </h2>
       <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:16px;">
-        Your colourful GST Tax Invoice, unique Serial Number, and 6-month warranty countdown activate immediately upon order confirmation.
+        Your colourful digitally signed GST Tax Invoice, unique Serial Number, and 6-month warranty countdown activate immediately upon order confirmation.
       </p>
 
       <form id="order-checkout-form" class="checkout-grid">
-        <!-- Left Column: Customer & Delivery Details -->
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:#F8FBFE;border:1px solid var(--border-crystal);border-radius:15px;padding:11px 13px;">
             <div>
@@ -253,7 +253,7 @@
             <input class="crystal-input" id="ord-name" type="text" maxlength="80" required placeholder="Enter customer full name" />
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
             <div class="field-group">
               <label class="field-label" for="ord-phone">10-Digit Mobile Number *</label>
               <input class="crystal-input mono" id="ord-phone" type="tel" maxlength="10" required placeholder="98XXXXXXXX" />
@@ -265,7 +265,7 @@
           </div>
 
           <div class="field-group">
-            <label class="field-label" for="ord-address">Complete Delivery Address *</label>
+            <label class="field-label" for="ord-address">Complete Delivery Address (Kept Private for Courier Only) *</label>
             <textarea class="crystal-textarea" id="ord-address" rows="2" maxlength="240" required placeholder="House/Shop No, Street, Landmark, City, State"></textarea>
           </div>
 
@@ -278,7 +278,6 @@
           </div>
         </div>
 
-        <!-- Right Column: Live Price Breakdown & Payment Mode -->
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div class="summary-panel">
             <div style="font-size:12px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.5px;margin-bottom:6px;">
@@ -306,7 +305,6 @@
             </div>
           </div>
 
-          <!-- Payment Mode Sliding Tabs -->
           <div>
             <div class="field-label" style="margin-bottom:6px;">Select Payment Mode</div>
             <div class="sliding-tabs" style="grid-template-columns:1fr 1fr;">
@@ -316,7 +314,6 @@
             </div>
           </div>
 
-          <!-- Online UPI Panel -->
           <div id="upi-checkout-panel" class="upi-gateway-box">
             <div style="font-size:12px;font-weight:800;color:#7DD3FC;">AUTO-AMOUNT UPI PAYMENT</div>
             <p style="font-size:11.5px;color:#E0F2FE;margin-top:3px;">
@@ -329,7 +326,7 @@
 
             <div id="upi-intent-result" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid rgba(56,189,248,0.25);">
               <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;">
-                <div style="flex:1;min-width:170px;">
+                <div style="flex:1;min-width:160px;">
                   <div style="font-size:11px;color:#94A3B8;">Payable Amount:</div>
                   <div class="mono" id="upi-exact-amt" style="font-size:20px;font-weight:800;color:#38BDF8;">₹1,062</div>
                   <div style="font-size:11px;color:#BAE6FD;margin-top:2px;">Merchant: <span id="upi-masked-id" class="mono"></span></div>
@@ -338,7 +335,7 @@
                   </a>
                 </div>
                 <div style="text-align:center;background:#FFFFFF;padding:6px;border-radius:12px;">
-                  <img id="upi-qr-img" src="" alt="Scan UPI QR" width="115" height="115" style="display:block;" />
+                  <img id="upi-qr-img" src="" alt="Scan UPI QR" width="110" height="110" style="display:block;" />
                   <div style="font-size:9.5px;font-weight:800;color:#0B192C;margin-top:2px;">SCAN TO PAY</div>
                 </div>
               </div>
@@ -356,8 +353,34 @@
         </div>
       </form>
 
-      <!-- Instant Colourful GST Invoice & Warranty Output -->
       <div id="order-invoice-output" style="display:none;margin-top:20px;"></div>
+    </section>
+
+    <!-- OFFICIAL COMPANY, OWNER & CUSTOMER SUPPORT SECTION -->
+    <section id="company-info-section" class="company-footer-card no-print">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;">
+        <div style="min-width:220px;flex:1;">
+          <div style="font-size:10.5px;font-weight:800;color:#38BDF8;letter-spacing:0.6px;">
+            MANUFACTURED &amp; MARKETED BY
+          </div>
+          <h3 style="font-size:19px;font-weight:800;margin-top:3px;color:#FFFFFF;">
+            AGNI VOLT ELECTRONIC
+          </h3>
+          <div style="font-size:12.5px;color:#E0F2FE;margin-top:6px;line-height:1.55;">
+            <div>👤 <strong>Proprietor / Owner:</strong> Prem Raj</div>
+            <div>📍 <strong>Registered Address:</strong> Kumhrar Chak Par, Behind Kumhrar Park, Patna, Bihar</div>
+            <div>🔒 <strong>Privacy Guarantee:</strong> Customer mobile numbers and home addresses are encrypted and never displayed publicly.</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:190px;">
+          <button type="button" id="btn-footer-whatsapp" class="btn-cinematic btn-emerald" style="padding:11px 15px;font-size:12.5px;">
+            💬 Official WhatsApp Support
+          </button>
+          <a href="/warranty" class="btn-secondary-crystal" style="padding:10px 14px;font-size:12px;">
+            🛡️ Verify Warranty &amp; Bill
+          </a>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -391,7 +414,6 @@
   <script>
     (() => {
       const {
-        escapeHTML,
         apiRequest,
         openWhatsAppSupport,
         saveWarrantyToOfflineVault,
@@ -418,7 +440,6 @@
         el._timer = setTimeout(() => el.classList.remove('show'), 3800);
       }
 
-      // Language Switcher
       function syncLangButtons() {
         const activeLang = getLang();
         document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
@@ -435,6 +456,9 @@
 
       document.getElementById('btn-header-support').addEventListener('click', () => {
         openWhatsAppSupport('Hello AGNI VOLT ELECTRONIC, I want to enquire about Royal Tank Water Stopper.');
+      });
+      document.getElementById('btn-footer-whatsapp').addEventListener('click', () => {
+        openWhatsAppSupport('Hello AGNI VOLT ELECTRONIC (Prem Raj), I need support regarding Royal Tank.');
       });
 
       function recalculateTotalsUI() {
@@ -477,7 +501,6 @@
         recalculateTotalsUI();
       });
 
-      // Payment Mode Tab Switcher
       document.querySelectorAll('[data-pay-mode]').forEach((btn, idx) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('[data-pay-mode]').forEach((b) => b.classList.remove('active'));
@@ -488,7 +511,6 @@
         });
       });
 
-      // Fetch Live Store Configuration
       apiRequest('public-config')
         .then((res) => {
           if (res && res.store) {
@@ -513,7 +535,6 @@
         })
         .catch(() => {});
 
-      // Apply Promo Coupon Preview via Server Quote
       document.getElementById('btn-apply-coupon').addEventListener('click', async () => {
         const code = document.getElementById('ord-coupon').value.trim().toUpperCase();
         const qty = parseInt(document.getElementById('ord-qty').value || '1', 10);
@@ -543,7 +564,6 @@
         }
       });
 
-      // Generate Auto-Amount UPI Link & QR
       document.getElementById('btn-gen-upi-intent').addEventListener('click', async () => {
         const btn = document.getElementById('btn-gen-upi-intent');
         btn.disabled = true;
@@ -574,7 +594,6 @@
         }
       });
 
-      // Submit Order & Render Colourful GST Invoice + Immediate 6M Warranty
       document.getElementById('order-checkout-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('btn-submit-order');
@@ -606,7 +625,7 @@
             whatsappOrderUrl: res.whatsappOrderUrl,
           });
           outBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          showToast('✔ Order Confirmed & 6-Month Warranty Started!');
+          showToast('✔ Order Confirmed & Digitally Signed Bill Ready!');
         } catch (err) {
           showToast(err.message);
         } finally {
