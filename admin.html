@@ -111,6 +111,20 @@
       margin-bottom: 12px;
       line-height: 1.45;
     }
+    .fb-health-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #F0F9FF;
+      border: 1px solid rgba(2, 132, 199, 0.28);
+      border-radius: 12px;
+      padding: 8px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #0369A1;
+      margin-bottom: 12px;
+    }
     .pass-toggle-row {
       position: relative;
       display: flex;
@@ -212,9 +226,14 @@
       </div>
 
       <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Master Admin Security Gate</h1>
-      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">
         Protected by Server-Signed Math Quiz & 12-Character Strong Password. 5 galat attempts par Firebase server 15 minute ke liye block kar dega.
       </p>
+
+      <!-- Live Firebase Firestore Connection Status Strip -->
+      <div id="fb-health-strip" class="fb-health-strip">
+        <span id="fb-health-text">Checking Firebase Firestore connection...</span>
+      </div>
 
       <div id="auth-error-box" class="auth-status-banner" role="alert"></div>
 
@@ -537,13 +556,14 @@
   <script>
     (() => {
       const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
-      const SESSION_KEY = 'rt_edge_admin_token_v4';
+      const SESSION_KEY = 'rt_edge_admin_token_v5';
       let sessionToken = '';
       try {
         sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
       } catch (_) {}
 
       let currentChallengeToken = '';
+      let challengeRequestSeq = 0;
       let lockoutCountdownTimer = null;
       let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [], auditLogs: [] };
 
@@ -608,18 +628,44 @@
       }
 
       async function loadMathChallenge() {
+        const seq = ++challengeRequestSeq;
         const qBox = document.getElementById('math-quiz-question');
+        const healthStrip = document.getElementById('fb-health-strip');
+        const healthText = document.getElementById('fb-health-text');
         qBox.textContent = 'Loading Quiz...';
+
         try {
           const res = await apiRequest('admin-challenge');
+          // Ignore stale slow-network responses so question never flips while typing
+          if (seq !== challengeRequestSeq) return;
+
           currentChallengeToken = res.challengeToken || '';
           qBox.textContent = res.question || '8 + 7 = ?';
           updateAttemptsBadge(res.attemptsRemaining);
+
+          if (res.firestoreConnected) {
+            healthStrip.style.background = '#ECFDF5';
+            healthStrip.style.borderColor = '#6EE7B7';
+            healthStrip.style.color = '#065F46';
+            healthText.textContent = `✔ Firebase Firestore Connected (${res.projectId || 'Active'})`;
+          } else {
+            healthStrip.style.background = '#FEF2F2';
+            healthStrip.style.borderColor = '#FCA5A5';
+            healthStrip.style.color = '#991B1B';
+            healthText.textContent = `⚠️ ${res.firestoreError || 'Firestore Disconnected'}`;
+            showAuthError(`${res.firestoreError} — Firebase Console me Firestore Database enable karein.`);
+          }
+
           if (res.locked && res.retryAfterSec > 0) {
             start15MinLockoutTimer(res.retryAfterSec);
           }
         } catch (err) {
+          if (seq !== challengeRequestSeq) return;
           qBox.textContent = 'Tap ↻ Naya Sawal to load quiz';
+          healthStrip.style.background = '#FEF2F2';
+          healthStrip.style.borderColor = '#FCA5A5';
+          healthStrip.style.color = '#991B1B';
+          healthText.textContent = `⚠️ Server Error: ${err.message || 'Check Cloudflare Secrets'}`;
         }
       }
 
@@ -733,11 +779,19 @@
         const password = document.getElementById('adm-pass').value;
         const mathAnswer = document.getElementById('adm-math-ans').value.trim();
 
+        if (!currentChallengeToken) {
+          showAuthError('Quiz abhi load ho raha hai, 2 second ruk kar dobara dabayein.');
+          loadMathChallenge();
+          return;
+        }
+
         if (password.length < 12) {
           showAuthError('Password kam se kam 12 characters ka hona chahiye!');
           return;
         }
 
+        // Cancel any pending background quiz refresh so it cannot interfere
+        challengeRequestSeq += 1;
         btn.disabled = true;
         btn.textContent = 'Verifying Quiz & Password...';
 
