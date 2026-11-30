@@ -102,12 +102,12 @@
     .auth-status-banner {
       display: none;
       background: #FEF2F2;
-      border: 1px solid #FCA5A5;
+      border: 1.5px solid #EF4444;
       color: #991B1B;
-      border-radius: 13px;
-      padding: 10px 12px;
+      border-radius: 14px;
+      padding: 11px 13px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       margin-bottom: 12px;
       line-height: 1.45;
     }
@@ -126,13 +126,51 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .math-quiz-box {
+      background: linear-gradient(135deg, #0B192C 0%, #102A43 100%);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 13px 14px;
+      color: #FFFFFF;
+    }
+    .math-quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .math-question-pill {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 11px;
+      padding: 8px 12px;
+      font-size: 16px;
+      font-weight: 800;
+      color: #38BDF8;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .strength-meter-bar {
+      height: 5px;
+      border-radius: 999px;
+      background: #E2E8F0;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .strength-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: #EF4444;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
   </style>
 </head>
 <body>
   <div id="rt-toast" class="rt-toast" role="status" aria-live="polite"></div>
 
   <div class="announcement-strip">
-    AGNI VOLT ELECTRONIC • Server-Verified Master Admin HQ
+    AGNI VOLT ELECTRONIC • Firebase-Synced Zero-Trust Admin Gate
   </div>
 
   <header class="crystal-header no-print">
@@ -160,15 +198,21 @@
   </header>
 
   <main class="page-shell">
-    <!-- GATE 1: ZERO-DEPENDENCY EDGE HMAC ADMIN LOGIN (WORKS IN INCOGNITO & NORMAL MODE) -->
+    <!-- GATE 1: ANTI-TAMPER MATH QUIZ + 12-CHAR STRONG PASSWORD + 5-FAIL 15-MIN LOCKOUT -->
     <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:14px auto;width:100%;">
-      <div class="section-kicker">
-        <span class="pulse-dot"></span>
-        <span>HMAC-SHA256 SERVER SECURITY GATE</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div class="section-kicker" style="margin-bottom:0;">
+          <span class="pulse-dot"></span>
+          <span>FIREBASE 5-FAIL SHIELD</span>
+        </div>
+        <span class="mono" id="attempts-badge" style="font-size:11px;font-weight:800;color:var(--brand-cobalt);background:#E0F2FE;padding:4px 9px;border-radius:999px;">
+          5/5 Tries Left
+        </span>
       </div>
-      <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Master Admin Login</h1>
-      <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
-        Apna Cloudflare Secret <strong>ADMIN_EMAIL</strong> aur <strong>ADMIN_PASSWORD</strong> daal kar Admin HQ unlock karein. Yeh Normal aur Incognito dono mode me 100% kaam karta hai.
+
+      <h1 style="font-size:21px;font-weight:800;margin-bottom:5px;">Master Admin Security Gate</h1>
+      <p style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+        Protected by Server-Signed Math Challenge & 12-Character Strong Password. 5 galat attempts par Firebase server 15 minute ke liye IP lock kar dega.
       </p>
 
       <div id="auth-error-box" class="auth-status-banner" role="alert"></div>
@@ -178,15 +222,35 @@
           <label class="field-label" for="adm-email">Admin Email *</label>
           <input class="crystal-input" id="adm-email" name="rt_edge_admin_email" type="email" required autocomplete="off" placeholder="Enter your ADMIN_EMAIL" />
         </div>
+
         <div class="field-group">
-          <label class="field-label" for="adm-pass">Admin Password *</label>
+          <label class="field-label" for="adm-pass">12+ Character Strong Password *</label>
           <div class="pass-toggle-row">
-            <input class="crystal-input" id="adm-pass" name="rt_edge_admin_pass" type="password" required autocomplete="new-password" placeholder="Enter your ADMIN_PASSWORD" style="padding-right:58px;" />
+            <input class="crystal-input" id="adm-pass" name="rt_edge_admin_pass" type="password" minlength="12" required autocomplete="new-password" placeholder="Min 12 chars (Upper, Lower, 0-9, @#$)" style="padding-right:58px;" />
             <button type="button" id="btn-toggle-pass" class="pass-eye-btn">SHOW</button>
           </div>
+          <div class="strength-meter-bar">
+            <div class="strength-meter-fill" id="pass-strength-fill"></div>
+          </div>
+          <div id="pass-strength-text" style="font-size:10.5px;font-weight:700;color:var(--text-muted);">
+            Required: Minimum 12 characters with A-Z, a-z, 0-9 & Symbol
+          </div>
         </div>
+
+        <!-- Server-Signed Cryptographic Math Security Quiz -->
+        <div class="math-quiz-box">
+          <div class="math-quiz-header">
+            <span style="font-size:11px;font-weight:800;color:#7DD3FC;letter-spacing:0.5px;">🧮 ANTI-HACKER MATH QUIZ</span>
+            <button type="button" id="btn-refresh-math" style="border:1px solid rgba(56,189,248,0.4);background:rgba(255,255,255,0.08);color:#BAE6FD;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;">
+              ↻ Naya Sawal
+            </button>
+          </div>
+          <div class="math-question-pill mono" id="math-quiz-question">Loading Security Challenge...</div>
+          <input class="crystal-input mono" id="adm-math-ans" type="number" inputmode="numeric" required placeholder="Sahi jawab likhein (e.g. 95)" style="text-align:center;font-size:15px;" />
+        </div>
+
         <button type="submit" id="btn-edge-login" class="btn-cinematic" style="width:100%;margin-top:4px;">
-          🔐 Unlock Admin Control Center →
+          🔐 Verify & Unlock Admin HQ →
         </button>
       </form>
     </section>
@@ -238,6 +302,7 @@
         <button type="button" class="admin-tab-btn" data-pane="pane-apps">🚀 Our Apps & Tools Links</button>
         <button type="button" class="admin-tab-btn" data-pane="pane-pricing">💰 Price, GST & Store</button>
         <button type="button" class="admin-tab-btn" data-pane="pane-coupons">🎟️ Coupons & Push Alerts</button>
+        <button type="button" class="admin-tab-btn" data-pane="pane-security">🚨 Firebase Security Logs</button>
       </div>
 
       <!-- TAB 1: INSTANT INVOICE + 6M WARRANTY + QR GENERATOR -->
@@ -432,6 +497,16 @@
           🔔 Enable Admin Device Push Alerts
         </button>
       </section>
+
+      <!-- TAB 7: FIREBASE INTRUSION & SECURITY AUDIT LOGS -->
+      <section id="pane-security" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🛡️ FIREBASE FIRESTORE INTRUSION MONITOR</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Live Login & Blocked Attack History</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
+          Har login aur 5-attempt / 15-minute IP lockout directly Firebase Firestore me locked aur logged rehta hai.
+        </p>
+        <div id="admin-security-logs-list"></div>
+      </section>
     </div>
   </main>
 
@@ -461,13 +536,15 @@
   <script>
     (() => {
       const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
-      const SESSION_KEY = 'rt_edge_admin_token_v2';
+      const SESSION_KEY = 'rt_edge_admin_token_v3';
       let sessionToken = '';
       try {
         sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
       } catch (_) {}
 
-      let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [] };
+      let currentChallengeToken = '';
+      let lockoutCountdownTimer = null;
+      let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [], auditLogs: [] };
 
       function showToast(msg) {
         const el = document.getElementById('rt-toast');
@@ -486,8 +563,94 @@
         }
         box.style.display = 'block';
         box.textContent = msg;
-        showToast(msg);
       }
+
+      function updateAttemptsBadge(remaining) {
+        const badge = document.getElementById('attempts-badge');
+        if (!badge) return;
+        const r = Math.max(0, Number(remaining ?? 5));
+        badge.textContent = `${r}/5 Tries Left`;
+        if (r <= 2) {
+          badge.style.background = '#FEE2E2';
+          badge.style.color = '#B91C1C';
+        } else {
+          badge.style.background = '#E0F2FE';
+          badge.style.color = '#0369A1';
+        }
+      }
+
+      function start15MinLockoutTimer(seconds) {
+        if (lockoutCountdownTimer) clearInterval(lockoutCountdownTimer);
+        let left = Math.max(1, Number(seconds || 900));
+        const submitBtn = document.getElementById('btn-edge-login');
+        submitBtn.disabled = true;
+
+        function tick() {
+          const mins = Math.floor(left / 60);
+          const secs = left % 60;
+          const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+          showAuthError(`🚨 SECURITY LOCKOUT ACTIVE: 5 galat attempts ke karan login ${timeStr} minute ke liye blocked hai.`);
+          submitBtn.textContent = `🔒 Locked (${timeStr})`;
+          if (left <= 0) {
+            clearInterval(lockoutCountdownTimer);
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🔐 Verify & Unlock Admin HQ →';
+            showAuthError('');
+            loadMathChallenge();
+            return;
+          }
+          left -= 1;
+        }
+        tick();
+        lockoutCountdownTimer = setInterval(tick, 1000);
+      }
+
+      async function loadMathChallenge() {
+        const qBox = document.getElementById('math-quiz-question');
+        qBox.textContent = 'Generating Security Quiz...';
+        try {
+          const res = await apiRequest('admin-challenge');
+          currentChallengeToken = res.challengeToken || '';
+          qBox.textContent = res.question || '(9 × 8) + 14 = ?';
+          updateAttemptsBadge(res.attemptsRemaining);
+          if (res.locked && res.retryAfterSec > 0) {
+            start15MinLockoutTimer(res.retryAfterSec);
+          }
+        } catch (err) {
+          qBox.textContent = 'Tap ↻ Naya Sawal to load quiz';
+        }
+      }
+
+      document.getElementById('btn-refresh-math').addEventListener('click', () => {
+        document.getElementById('adm-math-ans').value = '';
+        loadMathChallenge();
+      });
+
+      // Live 12-Character Password Strength Meter
+      document.getElementById('adm-pass').addEventListener('input', (e) => {
+        const val = e.target.value || '';
+        const fill = document.getElementById('pass-strength-fill');
+        const txt = document.getElementById('pass-strength-text');
+
+        let score = 0;
+        if (val.length >= 12) score += 40;
+        else score += Math.min(30, val.length * 2.5);
+        if (/[A-Z]/.test(val)) score += 15;
+        if (/[a-z]/.test(val)) score += 15;
+        if (/[0-9]/.test(val)) score += 15;
+        if (/[^A-Za-z0-9]/.test(val)) score += 15;
+
+        fill.style.width = `${Math.min(100, score)}%`;
+        if (val.length >= 12 && score >= 85) {
+          fill.style.background = '#10B981';
+          txt.style.color = '#059669';
+          txt.textContent = `✔ Strong ${val.length}-Character Password Ready`;
+        } else {
+          fill.style.background = '#F59E0B';
+          txt.style.color = '#B45309';
+          txt.textContent = `${val.length}/12 characters • Include A-Z, a-z, 0-9 & Symbol`;
+        }
+      });
 
       function openWorkspaceUI() {
         document.getElementById('admin-login-gate').style.display = 'none';
@@ -503,6 +666,7 @@
         document.getElementById('admin-login-gate').style.display = 'block';
         document.getElementById('admin-workspace').style.display = 'none';
         document.getElementById('btn-admin-logout').style.display = 'none';
+        loadMathChallenge();
       }
 
       // Show / Hide Password Toggle
@@ -549,49 +713,88 @@
         });
       });
 
-      // Auto-restore active session on reload
+      // Auto-restore active session on reload OR load fresh Math Security Quiz
       if (sessionToken) {
         loadAdminDashboard()
           .then(() => openWorkspaceUI())
           .catch(() => lockWorkspaceUI());
+      } else {
+        loadMathChallenge();
       }
 
-      // Edge Admin Login Submit
+      // Edge Admin Login Submit (Math Quiz + 12-Char Strong Password)
       document.getElementById('admin-edge-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         showAuthError('');
         const btn = document.getElementById('btn-edge-login');
-        btn.disabled = true;
-        btn.textContent = 'Verifying on Cloudflare Edge...';
-
         const email = document.getElementById('adm-email').value.trim();
         const password = document.getElementById('adm-pass').value;
+        const mathAnswer = document.getElementById('adm-math-ans').value.trim();
+
+        if (password.length < 12) {
+          showAuthError('Password kam se kam 12 characters ka hona chahiye!');
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = 'Verifying Quiz & Credentials...';
 
         try {
-          const res = await apiRequest('admin-login', {
+          const res = await fetch('/api/admin-login', {
             method: 'POST',
-            body: JSON.stringify({ email, password }),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              password,
+              challengeToken: currentChallengeToken,
+              mathAnswer,
+            }),
           });
-          sessionToken = res.sessionToken;
+          const data = await res.json();
+
+          if (!res.ok) {
+            if (typeof data.attemptsRemaining === 'number') {
+              updateAttemptsBadge(data.attemptsRemaining);
+            }
+            if (data.nextChallenge) {
+              currentChallengeToken = data.nextChallenge.challengeToken || '';
+              document.getElementById('math-quiz-question').textContent = data.nextChallenge.question || '';
+              document.getElementById('adm-math-ans').value = '';
+            } else {
+              loadMathChallenge();
+            }
+
+            if (data.locked && data.retryAfterSec) {
+              start15MinLockoutTimer(data.retryAfterSec);
+            } else {
+              showAuthError(data.error || 'Login failed.');
+            }
+            return;
+          }
+
+          sessionToken = data.sessionToken;
           try {
             sessionStorage.setItem(SESSION_KEY, sessionToken);
           } catch (_) {}
 
           await loadAdminDashboard();
           openWorkspaceUI();
-          showToast('✔ Master Admin HQ Unlocked!');
+          showToast('✔ Security Verified! Admin HQ Unlocked.');
         } catch (err) {
-          showAuthError(err.message || 'Login failed. Check ADMIN_EMAIL and ADMIN_PASSWORD.');
-          lockWorkspaceUI();
+          showAuthError(err.message || 'Server error during login.');
+          loadMathChallenge();
         } finally {
-          btn.disabled = false;
-          btn.textContent = '🔐 Unlock Admin Control Center →';
+          if (!lockoutCountdownTimer) {
+            btn.disabled = false;
+            btn.textContent = '🔐 Verify & Unlock Admin HQ →';
+          }
         }
       });
 
       document.getElementById('btn-admin-logout').addEventListener('click', () => {
         lockWorkspaceUI();
         document.getElementById('admin-edge-login-form').reset();
+        document.getElementById('pass-strength-fill').style.width = '0%';
         showToast('Signed out cleanly.');
       });
 
@@ -604,14 +807,14 @@
       document.getElementById('btn-refresh-admin').addEventListener('click', async () => {
         try {
           await loadAdminDashboard();
-          showToast('✔ Synced with Server.');
+          showToast('✔ Synced with Firebase Server.');
         } catch (err) {
           showToast(err.message);
         }
       });
 
       function renderDashboardUI() {
-        const { settings, orders, warranties, apps, coupons } = cachedDashboard;
+        const { settings, orders, warranties, apps } = cachedDashboard;
         const nowMs = getServerNowMs();
 
         const totalRev = orders.reduce((acc, o) => acc + Number(o.grandTotal || 0), 0);
@@ -636,6 +839,7 @@
         renderOrdersList();
         renderAdminAppsList();
         renderCouponsList();
+        renderSecurityLogsList();
       }
 
       function renderWarrantiesList() {
@@ -974,6 +1178,36 @@
             <span class="pill-tag ${Number(c.usesLeft) > 0 ? 'pill-green' : 'pill-red'}">${Number(c.usesLeft) > 0 ? 'ACTIVE' : 'EXHAUSTED'}</span>
           </div>
         `).join('');
+      }
+
+      function renderSecurityLogsList() {
+        const logs = (cachedDashboard.auditLogs || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        const el = document.getElementById('admin-security-logs-list');
+        if (!logs.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No security events recorded yet.</div>`;
+          return;
+        }
+        el.innerHTML = logs.map((lg) => {
+          const isSuccess = lg.event === 'ADMIN_LOGIN_SUCCESS';
+          const isBlocked = lg.event === 'BLOCKED_15MIN_LOCKOUT';
+          const timeStr = new Date(Number(lg.createdAtMs || Date.now())).toLocaleString('en-IN', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          });
+          return `
+            <div class="data-row-card">
+              <div>
+                <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;">
+                  <span class="pill-tag ${isSuccess ? 'pill-green' : (isBlocked ? 'pill-red' : 'pill-amber')}">${escapeHTML(lg.event)}</span>
+                  <span class="mono" style="font-size:11.5px;font-weight:700;">IP-ID: ${escapeHTML(lg.ipSignature || 'N/A')}</span>
+                </div>
+                <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+                  Reason: <strong>${escapeHTML(lg.reason || '')}</strong> • ${escapeHTML(timeStr)}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
 
       document.getElementById('coupon-form').addEventListener('submit', async (e) => {
