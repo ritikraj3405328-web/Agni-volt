@@ -1,13 +1,14 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Enforces all 12 applicable security rules at the edge:
- * - Zero personal numbers / UPI IDs / emails in frontend code
+ * Zero-Dependency HMAC-SHA256 Edge Admin Auth + All 12 Security Rules:
+ * - Zero personal numbers / UPI IDs / emails / passwords in frontend code
+ * - Constant-time SHA-256 Admin credential verification + 7-day HMAC signed session token
+ * - Failed-attempt-only brute-force IP lockout (15 mins after 6 wrong tries)
  * - Server-recomputed pricing (900 + 18% GST) & integer quantity lock (1..50)
  * - Auto-amount UPI deep-link & Desktop QR generator
  * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
  * - Tamper-proof 6-month server-locked warranty & lifetime archive
- * - Failed-attempt-only Admin brute-force lock + seamless token refresh
  */
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -74,11 +75,81 @@ async function hmacSign(secret, payload) {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Constant-time string comparison via SHA-256 digest (blocks timing attacks)
+async function timingSafeEqualStrings(a, b) {
+  const enc = new TextEncoder();
+  const [hashA, hashB] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(String(a))),
+    crypto.subtle.digest('SHA-256', enc.encode(String(b))),
+  ]);
+  const viewA = new Uint8Array(hashA);
+  const viewB = new Uint8Array(hashB);
+  let diff = 0;
+  for (let i = 0; i < viewA.length; i++) {
+    diff |= viewA[i] ^ viewB[i];
+  }
+  return diff === 0;
+}
+
 function base64UrlEncode(data) {
   const str = typeof data === 'string'
     ? btoa(unescape(encodeURIComponent(data)))
     : btoa(String.fromCharCode(...new Uint8Array(data)));
   return str.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlDecodeString(b64Url) {
+  const padLen = (4 - (b64Url.length % 4)) % 4;
+  const b64 = (b64Url + '='.repeat(padLen)).replace(/-/g, '+').replace(/_/g, '/');
+  return decodeURIComponent(escape(atob(b64)));
+}
+
+// Create Cryptographically Signed Edge Admin Session Token (7 Days Validity)
+async function createAdminSessionToken(env, email) {
+  const nowMs = Date.now();
+  const payloadObj = {
+    email: email.toLowerCase(),
+    role: 'SUPER_ADMIN',
+    iat: nowMs,
+    exp: nowMs + 7 * 24 * 60 * 60 * 1000,
+  };
+  const encodedPayload = base64UrlEncode(JSON.stringify(payloadObj));
+  const secret = String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
+  const signature = await hmacSign(secret, `RT_ADMIN_V1:${encodedPayload}`);
+  return `rt_adm.${encodedPayload}.${signature}`;
+}
+
+// Verify Edge Admin Session Token on Every /api/admin/* Request
+async function verifyAdminRequest(request, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  if (!authHeader.startsWith('Bearer ') || !env.ADMIN_EMAIL) {
+    return null;
+  }
+  const rawToken = authHeader.slice(7).trim();
+  const parts = rawToken.split('.');
+  if (parts.length !== 3 || parts[0] !== 'rt_adm') {
+    return null;
+  }
+
+  const [, encodedPayload, providedSig] = parts;
+  const secret = String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
+  const expectedSig = await hmacSign(secret, `RT_ADMIN_V1:${encodedPayload}`);
+
+  if (!(await timingSafeEqualStrings(providedSig, expectedSig))) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(base64UrlDecodeString(encodedPayload));
+    if (!payload || payload.role !== 'SUPER_ADMIN') return null;
+    if (typeof payload.exp !== 'number' || Date.now() > payload.exp) return null;
+    if (String(payload.email || '').toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
+      return null;
+    }
+    return payload;
+  } catch (_) {
+    return null;
+  }
 }
 
 async function getGoogleAccessToken(env) {
@@ -265,54 +336,16 @@ async function isLoginLockedOut(env, token, ip) {
   const record = await fsGetDoc(env, token, `security_ratelimits/${ipHash}`);
   if (!record) return false;
   if (Date.now() > Number(record.resetAtMs || 0)) return false;
-  return Number(record.count || 0) >= 8;
+  return Number(record.count || 0) >= 6;
 }
 
 async function recordFailedLoginAttempt(env, token, ip) {
-  await enforceEdgeRateLimit(env, token, ip, 'admin_fail', 8, 15 * 60 * 1000);
+  await enforceEdgeRateLimit(env, token, ip, 'admin_fail', 6, 15 * 60 * 1000);
 }
 
 async function clearFailedLoginAttempts(env, token, ip) {
   const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `admin_fail:${ip}`)).slice(0, 24);
   await fsDeleteDoc(env, token, `security_ratelimits/${ipHash}`);
-}
-
-// Security #1 & #8: Server-Side Admin Verification
-async function verifyAdminRequest(request, env, token) {
-  const authHeader = request.headers.get('Authorization') || '';
-  if (!authHeader.startsWith('Bearer ') || !env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
-    return null;
-  }
-  const idToken = authHeader.slice(7).trim();
-  if (!idToken) return null;
-
-  const verifyRes = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_WEB_API_KEY}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    }
-  );
-  if (!verifyRes.ok) return null;
-  const verifyData = await verifyRes.json();
-  const user = verifyData.users && verifyData.users[0];
-  if (!user || !user.email || !user.localId) return null;
-
-  if (user.email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
-    return null;
-  }
-
-  const regDoc = await fsGetDoc(env, token, `admin_registry/${user.localId}`);
-  if (!regDoc) {
-    await fsSetDoc(env, token, `admin_registry/${user.localId}`, {
-      role: 'SUPER_ADMIN',
-      active: true,
-      syncedAtMs: Date.now(),
-    });
-  }
-
-  return user;
 }
 
 async function getStoreSettings(env, token) {
@@ -390,25 +423,6 @@ export async function onRequest(context) {
   }
 
   try {
-    // 0. SAFE RUNTIME FIREBASE CLIENT CONFIG SCRIPT (Secrets stay in Cloudflare)
-    if (route === 'firebase-client-config.js' && request.method === 'GET') {
-      const clientConfig = {
-        apiKey: env.FIREBASE_WEB_API_KEY || '',
-        authDomain: env.FIREBASE_AUTH_DOMAIN || (env.FIREBASE_PROJECT_ID ? `${env.FIREBASE_PROJECT_ID}.firebaseapp.com` : ''),
-        projectId: env.FIREBASE_PROJECT_ID || '',
-        messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || '',
-        appId: env.FIREBASE_APP_ID || '',
-      };
-      return new Response(`window.__RT_FIREBASE_CONFIG__ = ${JSON.stringify(clientConfig)};`, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/javascript; charset=utf-8',
-          'Cache-Control': 'no-store',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      });
-    }
-
     // 1. ZERO-SECRET WHATSAPP REDIRECT (Security #3 — Owner WhatsApp stays in Cloudflare Secrets)
     if (route === 'whatsapp-support' && request.method === 'GET') {
       const msg = cleanPlainMessage(
@@ -422,91 +436,44 @@ export async function onRequest(context) {
 
     const token = await getGoogleAccessToken(env);
 
-    // 1B. DIRECT SERVER-SIDE ADMIN EMAIL & PASSWORD LOGIN (Counts ONLY failed attempts)
+    // 1B. ZERO-DEPENDENCY EDGE ADMIN LOGIN (Works 100% in Incognito & Normal Mode)
     if (route === 'admin-login' && request.method === 'POST') {
       if (await isLoginLockedOut(env, token, ip)) {
-        return jsonResponse({ error: 'Too many wrong password attempts. Wait 15 minutes and try again.' }, 429);
+        return jsonResponse({ error: '6 baar galat password ke karan 15 minute ke liye lock hai.' }, 429);
       }
 
-      if (!env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
-        return jsonResponse({ error: 'Server secrets (ADMIN_EMAIL / FIREBASE_WEB_API_KEY) missing in Cloudflare.' }, 503);
+      if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+        return jsonResponse({
+          error: 'Cloudflare Pages Settings → Variables and secrets me ADMIN_EMAIL aur ADMIN_PASSWORD add karein.',
+        }, 503);
       }
 
       const body = await request.json();
-      const email = String(body.email || '').trim();
-      const password = String(body.password || '');
+      const inputEmail = String(body.email || '').trim().toLowerCase();
+      const inputPass = String(body.password || '');
 
-      if (!email || !password) {
-        return jsonResponse({ error: 'Please enter both Admin Email and Password.' }, 400);
+      const expectedEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
+      const expectedPass = String(env.ADMIN_PASSWORD);
+
+      if (!inputEmail || !inputPass) {
+        return jsonResponse({ error: 'Admin Email aur Password dono bharein.' }, 400);
       }
 
-      if (email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
+      const emailMatch = await timingSafeEqualStrings(inputEmail, expectedEmail);
+      const passMatch = await timingSafeEqualStrings(inputPass, expectedPass);
+
+      if (!emailMatch || !passMatch) {
         await recordFailedLoginAttempt(env, token, ip);
-        return jsonResponse({ error: 'Access Denied: Email does not match ADMIN_EMAIL in Cloudflare Secrets.' }, 403);
+        return jsonResponse({ error: 'Galat Admin Email ya Password. Dobara check karein.' }, 401);
       }
 
-      const signInRes = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.FIREBASE_WEB_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email,
-            password,
-            returnSecureToken: true,
-          }),
-        }
-      );
-
-      const signInData = await signInRes.json();
-      if (!signInRes.ok || !signInData.idToken) {
-        await recordFailedLoginAttempt(env, token, ip);
-        const fbErr = signInData?.error?.message || 'INVALID_LOGIN_CREDENTIALS';
-        return jsonResponse({ error: `Login Failed (${fbErr}). Check password in Firebase Authentication → Users.` }, 401);
-      }
-
-      // Reset failure counter on valid login so repeat logins always succeed
       await clearFailedLoginAttempts(env, token, ip);
-
-      await fsSetDoc(env, token, `admin_registry/${signInData.localId}`, {
-        role: 'SUPER_ADMIN',
-        active: true,
-        syncedAtMs: Date.now(),
-      });
+      const sessionToken = await createAdminSessionToken(env, expectedEmail);
 
       return jsonResponse({
         ok: true,
-        idToken: signInData.idToken,
-        refreshToken: signInData.refreshToken || '',
-        email: signInData.email,
-      });
-    }
-
-    // 1C. SILENT ADMIN TOKEN REFRESH ENDPOINT (Prevents 1-hour expiry logout)
-    if (route === 'admin-refresh' && request.method === 'POST') {
-      const body = await request.json();
-      const refreshToken = String(body.refreshToken || '').trim();
-      if (!refreshToken || !env.FIREBASE_WEB_API_KEY) {
-        return jsonResponse({ error: 'Missing refresh token' }, 400);
-      }
-
-      const refRes = await fetch(
-        `https://securetoken.googleapis.com/v1/token?key=${env.FIREBASE_WEB_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
-        }
-      );
-      const refData = await refRes.json();
-      if (!refRes.ok || !refData.id_token) {
-        return jsonResponse({ error: 'Session expired. Please sign in again.' }, 401);
-      }
-
-      return jsonResponse({
-        ok: true,
-        idToken: refData.id_token,
-        refreshToken: refData.refresh_token || refreshToken,
+        sessionToken,
+        email: expectedEmail,
       });
     }
 
@@ -823,15 +790,15 @@ export async function onRequest(context) {
     }
 
     // =========================================================================
-    // PROTECTED ADMIN ROUTES (/api/admin/*) — STRICT SERVER-SIDE ROLE CHECK
+    // PROTECTED ADMIN ROUTES (/api/admin/*) — HMAC-SHA256 EDGE ROLE CHECK
     // =========================================================================
     if (route.startsWith('admin/')) {
-      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 120, 15 * 60 * 1000);
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 150, 15 * 60 * 1000);
       if (!allowed) return jsonResponse({ error: 'Admin rate limit exceeded' }, 429);
 
-      const adminUser = await verifyAdminRequest(request, env, token);
+      const adminUser = await verifyAdminRequest(request, env);
       if (!adminUser) {
-        return jsonResponse({ error: 'Unauthorized: Admin verification failed' }, 403);
+        return jsonResponse({ error: 'Session expired or unauthorized. Please login again.' }, 403);
       }
 
       const adminSub = route.slice(6);
