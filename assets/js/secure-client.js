@@ -1,8 +1,8 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Shared Multi-Page Security, Native WebAPK App Installer,
- * Public "More" Feature Drawer, Colourful Corporate Invoice Renderer,
- * Offline Roof/Basement Vault & 7-Second Auto-Hide Install Banner
+ * Public "More" Feature Drawer, Colourful Corporate Invoice Renderer
+ * (With Proprietor Prem Raj, Kumhrar Address, Digital Signature & Strict Customer Privacy)
  */
 
 window.RoyalTankCore = (() => {
@@ -59,14 +59,48 @@ window.RoyalTankCore = (() => {
     window.open(`/api/whatsapp-support?text=${q}`, '_blank', 'noopener,noreferrer');
   }
 
-  // 5. Offline Local Vault (View saved Warranty & GST Bill without internet on roof/basement)
-  const VAULT_KEY = 'rt_offline_warranty_vault_v2';
+  // 5. Offline Local Vault (Saves privacy-sanitized bill locally on device)
+  const VAULT_KEY = 'rt_offline_warranty_vault_v3';
+
+  function sanitizeForOfflineVault(w) {
+    return {
+      serialNo: w.serialNo,
+      invoiceId: w.invoiceId,
+      customerName: w.customerName,
+      phoneLast4: w.phoneLast4,
+      phoneMasked: w.phoneMasked || `XXXXXX${w.phoneLast4 || '****'}`,
+      publicLocation: w.publicLocation || (w.pincode ? `Verified Buyer • PIN ${w.pincode}` : 'Verified Buyer • India'),
+      productName: w.productName,
+      quantity: w.quantity,
+      unitPrice: w.unitPrice,
+      discountAmount: w.discountAmount || 0,
+      taxableSubtotal: w.taxableSubtotal,
+      gstPercent: w.gstPercent,
+      gstAmount: w.gstAmount,
+      shipping: w.shipping || 0,
+      grandTotal: w.grandTotal,
+      paymentMode: w.paymentMode,
+      utrNumber: w.utrNumber || '',
+      warrantyMonths: w.warrantyMonths || 6,
+      renewalCount: Number(w.renewalCount || 0),
+      renewalsHistory: Array.isArray(w.renewalsHistory) ? w.renewalsHistory : [],
+      sourceChannel: w.sourceChannel || 'DIRECT_STORE',
+      createdAtMs: w.createdAtMs,
+      expiryAtMs: w.expiryAtMs,
+      qrSignature: w.qrSignature || '',
+      companyName: w.companyName || 'AGNI VOLT ELECTRONIC',
+      proprietorName: w.proprietorName || 'Prem Raj',
+      companyAddress: w.companyAddress || 'Kumhrar Chak Par, Behind Kumhrar Park, Patna, Bihar',
+      gstin: w.gstin || '10AABCA0000A1Z5',
+    };
+  }
 
   function saveWarrantyToOfflineVault(warrantyObj) {
     try {
+      const safeObj = sanitizeForOfflineVault(warrantyObj);
       const existing = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]');
-      const filtered = existing.filter((w) => w.serialNo !== warrantyObj.serialNo);
-      filtered.unshift(warrantyObj);
+      const filtered = existing.filter((w) => w.serialNo !== safeObj.serialNo);
+      filtered.unshift(safeObj);
       localStorage.setItem(VAULT_KEY, JSON.stringify(filtered.slice(0, 15)));
     } catch (_) {}
   }
@@ -80,7 +114,9 @@ window.RoyalTankCore = (() => {
   }
 
   // 6. Shared Colourful Corporate GST Invoice & 6-Month Warranty Certificate Renderer
-  // Includes separate Invoice No + Serial No + Bottom QR Code & Website Search URL
+  // - Displays AGNI VOLT ELECTRONIC, Proprietor: Prem Raj, Address: Kumhrar Chak Par, Behind Kumhrar Park
+  // - Includes Official Digital Signature Seal & Website Support Note (no raw phone numbers)
+  // - Strictly masks customer phone (XXXXXX1234) & hides street address so others cannot extract customer personal info
   function buildColourfulInvoiceHTML(inv, options = {}) {
     const origin = window.location.origin;
     const verifyBaseUrl = `${origin}/warranty`;
@@ -105,18 +141,31 @@ window.RoyalTankCore = (() => {
     const whatsappOrderUrl = options.whatsappOrderUrl || '';
     const showAdminControls = Boolean(options.showAdminControls);
 
+    // Strict Customer Privacy: Never expose full phone or full home street address on shareable/printable bill
+    const maskedCustomerPhone = `XXXXXX${inv.phoneLast4 || '****'}`;
+    const protectedCustomerLocation = inv.publicLocation
+      || (inv.pincode ? `Verified Buyer (PIN: ${inv.pincode}) • Personal Address Protected` : 'Verified Buyer • Personal Address Protected');
+
+    const companyName = inv.companyName || 'AGNI VOLT ELECTRONIC';
+    const proprietorName = inv.proprietorName || 'Prem Raj';
+    const companyAddress = inv.companyAddress || 'Kumhrar Chak Par, Behind Kumhrar Park, Patna, Bihar';
+    const signHash = (inv.qrSignature || 'AVE2026VERIFIED').toUpperCase();
+
     return `
       <div class="invoice-sheet">
         <div class="invoice-banner">
-          <div>
-            <div style="font-size:10.5px;font-weight:800;letter-spacing:0.9px;color:#BAE6FD;">
+          <div style="min-width:0;">
+            <div style="font-size:10px;font-weight:800;letter-spacing:0.8px;color:#BAE6FD;">
               ORIGINAL TAX INVOICE & 6-MONTH WARRANTY CERTIFICATE
             </div>
-            <div style="font-size:21px;font-weight:800;margin-top:2px;letter-spacing:-0.3px;">
-              ${escapeHTML(inv.companyName || 'AGNI VOLT ELECTRONIC')}
+            <div style="font-size:20px;font-weight:800;margin-top:2px;letter-spacing:-0.3px;">
+              ${escapeHTML(companyName)}
             </div>
-            <div style="font-size:11.5px;opacity:0.95;margin-top:2px;">
-              ${escapeHTML(inv.companyAddress || 'Patna, Bihar, India')} • GSTIN: <strong class="mono">${escapeHTML(inv.gstin || '10AABCA0000A1Z5')}</strong>
+            <div style="font-size:11.5px;color:#E0F2FE;margin-top:2px;">
+              Proprietor / Owner: <strong>${escapeHTML(proprietorName)}</strong> • GSTIN: <strong class="mono">${escapeHTML(inv.gstin || '10AABCA0000A1Z5')}</strong>
+            </div>
+            <div style="font-size:11px;color:#BAE6FD;margin-top:2px;">
+              Office & Works: ${escapeHTML(companyAddress)}
             </div>
           </div>
           <div style="text-align:right;">
@@ -137,11 +186,11 @@ window.RoyalTankCore = (() => {
           <div class="invoice-grid-2">
             <div class="invoice-box">
               <div style="font-size:10.5px;font-weight:800;color:#0284C7;letter-spacing:0.5px;margin-bottom:5px;">
-                BILLED TO (CUSTOMER DETAILS)
+                BILLED TO (PRIVACY-PROTECTED BUYER)
               </div>
               <div style="font-size:14.5px;font-weight:800;color:#0B192C;">${escapeHTML(inv.customerName || '')}</div>
-              <div style="margin-top:3px;">Mobile: <strong class="mono">${escapeHTML(inv.phoneMasked || ('XXXXXX' + (inv.phoneLast4 || '****')))}</strong></div>
-              <div>Address: ${escapeHTML(inv.address || 'Verified Buyer')} ${escapeHTML(inv.pincode || '')}</div>
+              <div style="margin-top:3px;">Registered Mobile: <strong class="mono">${escapeHTML(maskedCustomerPhone)}</strong></div>
+              <div style="font-size:11.5px;color:#475569;margin-top:2px;">${escapeHTML(protectedCustomerLocation)}</div>
               ${inv.utrNumber ? `<div class="mono" style="margin-top:5px;color:#059669;font-weight:800;">UPI UTR: ${escapeHTML(inv.utrNumber)}</div>` : ''}
             </div>
 
@@ -199,7 +248,7 @@ window.RoyalTankCore = (() => {
 
           <div class="invoice-total-strip">
             <span>GRAND TOTAL (INCLUSIVE OF 18% GST)</span>
-            <span class="mono" style="font-size:21px;color:#38BDF8;">₹${Number(inv.grandTotal || 1062).toLocaleString('en-IN')}</span>
+            <span class="mono" style="font-size:20px;color:#38BDF8;">₹${Number(inv.grandTotal || 1062).toLocaleString('en-IN')}</span>
           </div>
 
           ${renewalsHistory.length > 0 ? `
@@ -212,17 +261,47 @@ window.RoyalTankCore = (() => {
             `).join('')}
           </div>` : ''}
 
-          <!-- Bottom QR Code & Direct Website Search Verification Strip (For PDF & Hard-Copy Printouts) -->
+          <!-- Thank You Support Note + Official Digital Signature of AGNI VOLT ELECTRONIC -->
+          <div class="invoice-sign-support-row">
+            <div class="invoice-support-note">
+              <div style="font-size:12px;font-weight:800;color:#92400E;margin-bottom:3px;">
+                🙏 Thank You for Choosing ${escapeHTML(companyName)}!
+              </div>
+              <div style="line-height:1.45;">
+                Support number ya kisi bhi technical help ke liye hamari official website <strong class="mono" style="color:#0369A1;">${escapeHTML(origin)}</strong> par visit karein — wahan aapko direct Support aur WhatsApp help mil jayega.
+              </div>
+            </div>
+
+            <div class="digital-sign-box">
+              <div style="font-size:9.5px;font-weight:800;color:#059669;letter-spacing:0.6px;">
+                ✔ DIGITALLY SIGNED &amp; VERIFIED INVOICE
+              </div>
+              <div class="digital-sign-script" style="margin:6px 0;">
+                ${escapeHTML(proprietorName)}
+              </div>
+              <div style="font-size:11px;font-weight:800;color:#0B192C;">
+                ${escapeHTML(proprietorName)} • Proprietor
+              </div>
+              <div style="font-size:10px;font-weight:800;color:#0284C7;">
+                For ${escapeHTML(companyName)}
+              </div>
+              <div class="mono" style="font-size:9px;color:#64748B;margin-top:3px;">
+                Digital Sign ID: DS-${escapeHTML(signHash)}
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom QR Code & Direct Website Search Verification Strip -->
           <div class="invoice-bottom-verify">
-            <div style="flex:1;min-width:210px;">
-              <div style="font-size:11px;font-weight:800;color:#0369A1;letter-spacing:0.5px;">
+            <div style="flex:1;min-width:200px;">
+              <div style="font-size:11px;font-weight:800;color:#0369A1;letter-spacing:0.4px;">
                 SCAN QR OR VISIT WEBSITE TO CHECK REMAINING WARRANTY DAYS
               </div>
               <div style="font-size:12px;color:#0B192C;margin-top:4px;">
                 Website URL: <strong class="mono" style="color:#0284C7;word-break:break-all;">${escapeHTML(verifyBaseUrl)}</strong>
               </div>
               <div style="font-size:11.5px;color:#334155;margin-top:3px;">
-                Serial No: <strong class="mono">${escapeHTML(inv.serialNo || '')}</strong> • Enter last <strong>4 digits</strong> of your registered mobile number (<strong>XXXXXX${escapeHTML(inv.phoneLast4 || '****')}</strong>) online to view live countdown or extend warranty by 6 months for ₹200.
+                Serial No: <strong class="mono">${escapeHTML(inv.serialNo || '')}</strong> • Enter last <strong>4 digits</strong> of registered mobile (<strong>${escapeHTML(maskedCustomerPhone)}</strong>) online to check remaining days or extend warranty by 6 months for ₹200.
               </div>
             </div>
             <div style="text-align:center;">
@@ -232,18 +311,18 @@ window.RoyalTankCore = (() => {
           </div>
 
           <div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:14px;" class="no-print">
-            <button type="button" onclick="window.print()" class="btn-cinematic" style="padding:10px 16px;font-size:12.5px;">
+            <button type="button" onclick="window.print()" class="btn-cinematic" style="padding:10px 15px;font-size:12.5px;">
               🖨️ Print / Save Colourful PDF
             </button>
             ${whatsappOrderUrl ? `
-              <a href="${escapeHTML(whatsappOrderUrl)}" target="_blank" rel="noopener noreferrer" class="btn-cinematic btn-emerald" style="padding:10px 16px;font-size:12.5px;">
+              <a href="${escapeHTML(whatsappOrderUrl)}" target="_blank" rel="noopener noreferrer" class="btn-cinematic btn-emerald" style="padding:10px 15px;font-size:12.5px;">
                 💬 Send Bill & UTR on WhatsApp
               </a>` : ''}
-            <a href="${escapeHTML(qrTargetUrl)}" target="_blank" class="btn-secondary-crystal" style="padding:10px 14px;font-size:12.5px;">
+            <a href="${escapeHTML(qrTargetUrl)}" target="_blank" class="btn-secondary-crystal" style="padding:10px 13px;font-size:12px;">
               Open Live Warranty Page ↗
             </a>
             ${showAdminControls ? `
-              <button type="button" class="btn-cinematic btn-amber-gold" style="padding:10px 15px;font-size:12.5px;" data-admin-offline-renew="${escapeHTML(inv.serialNo || '')}">
+              <button type="button" class="btn-cinematic btn-amber-gold" style="padding:10px 14px;font-size:12px;" data-admin-offline-renew="${escapeHTML(inv.serialNo || '')}">
                 ⚡ Renew +6M (₹200 Cash/Offline)
               </button>` : ''}
           </div>
@@ -252,7 +331,7 @@ window.RoyalTankCore = (() => {
     `;
   }
 
-  // 7. True Native WebAPK PNG Icon & Manifest Generator (Forces Real App Install instead of Chrome Shortcut)
+  // 7. True Native WebAPK PNG Icon & Manifest Generator
   function renderCrispPngIconDataUrl(size) {
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -317,7 +396,7 @@ window.RoyalTankCore = (() => {
         id: `${origin}/?source=pwa`,
         name: 'Royal Tank — AGNI VOLT ELECTRONIC',
         short_name: 'Royal Tank',
-        description: 'Manual Start + Automatic Water Tank Overflow Cut-Off Controller, 6-Month Tamper-Proof Warranty & GST Invoice App.',
+        description: 'Manual Start + Automatic Water Tank Overflow Cut-Off Controller by AGNI VOLT ELECTRONIC (Prem Raj), Kumhrar, Patna.',
         start_url: `${origin}/?source=pwa`,
         scope: `${origin}/`,
         display: 'standalone',
@@ -348,7 +427,7 @@ window.RoyalTankCore = (() => {
     } catch (_) {}
   }
 
-  // On-Demand Native App Install Trigger (Callable from "More" Menu Anytime)
+  // On-Demand Native App Install Trigger
   async function triggerNativeAppInstall() {
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
@@ -434,7 +513,7 @@ window.RoyalTankCore = (() => {
     });
   }
 
-  // 9. Public "More" Feature Drawer Controller (Keeps Main Bottom Bar Clean with 5 Slots)
+  // 9. Public "More" Feature Drawer Controller (Includes Company & Owner Details)
   function initPublicMoreDrawer() {
     const moreBtn = document.getElementById('nav-more-btn');
     if (!moreBtn) return;
@@ -448,8 +527,8 @@ window.RoyalTankCore = (() => {
         <div class="more-drawer-sheet" role="dialog" aria-modal="true" aria-label="More Features">
           <div class="more-drawer-header">
             <div>
-              <div style="font-size:11px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.6px;">ROYAL TANK ECOSYSTEM</div>
-              <div style="font-size:17px;font-weight:800;color:var(--text-primary);">More Features & Utilities</div>
+              <div style="font-size:10.5px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.6px;">AGNI VOLT ELECTRONIC • PREM RAJ</div>
+              <div style="font-size:16.5px;font-weight:800;color:var(--text-primary);">More Features & Company Info</div>
             </div>
             <button type="button" id="btn-close-more-drawer" class="icon-chip-btn" style="padding:7px 12px;">✕ Close</button>
           </div>
@@ -463,6 +542,11 @@ window.RoyalTankCore = (() => {
               <div class="more-tile-icon">🧾</div>
               <div class="more-tile-title">Download GST Invoice</div>
               <div class="more-tile-sub">Scan QR or check with mobile last 4 digits</div>
+            </a>
+            <a href="/#company-info-section" class="more-tile">
+              <div class="more-tile-icon" style="background:#E0F2FE;color:#0369A1;">🏢</div>
+              <div class="more-tile-title">Company & Owner Info</div>
+              <div class="more-tile-sub">AGNI VOLT ELECTRONIC • Prem Raj (Kumhrar)</div>
             </a>
             <a href="/tools#calc-section" class="more-tile">
               <div class="more-tile-icon" style="background:#DCFCE7;color:#15803D;">💡</div>
@@ -494,11 +578,6 @@ window.RoyalTankCore = (() => {
               <div class="more-tile-title">WhatsApp Support</div>
               <div class="more-tile-sub">Direct help from AGNI VOLT ELECTRONIC</div>
             </button>
-            <a href="/apps" class="more-tile">
-              <div class="more-tile-icon">🚀</div>
-              <div class="more-tile-title">All Apps & Tools</div>
-              <div class="more-tile-sub">Open our official software & web tools</div>
-            </a>
           </div>
         </div>
       `;
@@ -525,7 +604,7 @@ window.RoyalTankCore = (() => {
     });
   }
 
-  // 10. Service Worker & Auto-Purge Legacy Redirect Caches
+  // 10. Service Worker & Auto-Purge Legacy Caches
   async function initServiceWorkerAndPush() {
     if ('caches' in window) {
       try {
@@ -556,7 +635,6 @@ window.RoyalTankCore = (() => {
     window.dispatchEvent(new CustomEvent('rt:langchange', { detail: { lang: getLang() } }));
   }
 
-  // Auto-boot shared behaviors
   injectTrueNativeAppManifest();
   document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.setAttribute('data-lang', getLang());
