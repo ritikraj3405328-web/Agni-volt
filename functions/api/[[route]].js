@@ -1,15 +1,20 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Zero-Dependency HMAC-SHA256 Edge Admin Auth + All 12 Security Rules:
+ * Direct Firebase Firestore Security + Anti-Tamper Math Quiz + 12-Char Strong Password
+ * + Strict 5 Failed Attempts = 15-Minute Lockout + All 12 Security Rules:
  * - Zero personal numbers / UPI IDs / emails / passwords in frontend code
- * - Constant-time SHA-256 Admin credential verification + 7-day HMAC signed session token
- * - Failed-attempt-only brute-force IP lockout (15 mins after 6 wrong tries)
+ * - Server-signed single-use Math Challenge (cannot be bypassed by editing frontend JS)
+ * - Minimum 12-character strong password enforcement (Upper + Lower + Digit + Symbol)
+ * - 5 failed login attempts = 15-minute Firebase-persisted IP lockout + intrusion audit log
  * - Server-recomputed pricing (900 + 18% GST) & integer quantity lock (1..50)
  * - Auto-amount UPI deep-link & Desktop QR generator
  * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
  * - Tamper-proof 6-month server-locked warranty & lifetime archive
  */
+
+const MAX_ADMIN_FAILED_ATTEMPTS = 5;
+const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -43,6 +48,15 @@ function cleanPlainMessage(input, maxLen = 600) {
   return input.replace(/[\x00-\x09\x0B-\x1F\x7F]/g, ' ').trim().slice(0, maxLen);
 }
 
+function isStrong12CharPassword(pwd) {
+  if (typeof pwd !== 'string' || pwd.length < 12) return false;
+  const hasUpper = /[A-Z]/.test(pwd);
+  const hasLower = /[a-z]/.test(pwd);
+  const hasDigit = /[0-9]/.test(pwd);
+  const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
+  return hasUpper && hasLower && hasDigit && hasSpecial;
+}
+
 function addExactSixMonthsUTC(timestampMs) {
   const d = new Date(timestampMs);
   const targetMonth = d.getUTCMonth() + 6;
@@ -62,6 +76,12 @@ function generateSecureId(prefix) {
   return `${prefix}-${datePart}-${hex}`;
 }
 
+function randomIntBetween(min, max) {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return min + (arr[0] % (max - min + 1));
+}
+
 async function hmacSign(secret, payload) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
@@ -75,7 +95,6 @@ async function hmacSign(secret, payload) {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Constant-time string comparison via SHA-256 digest (blocks timing attacks)
 async function timingSafeEqualStrings(a, b) {
   const enc = new TextEncoder();
   const [hashA, hashB] = await Promise.all([
@@ -104,6 +123,78 @@ function base64UrlDecodeString(b64Url) {
   return decodeURIComponent(escape(atob(b64)));
 }
 
+function getEdgeSigningSecret(env) {
+  return String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
+}
+
+// Create Server-Signed Anti-Tamper Math Quiz Challenge (Valid 3 Minutes, Single-Use)
+async function createSignedMathChallenge(env) {
+  const a = randomIntBetween(7, 19);
+  const b = randomIntBetween(4, 12);
+  const c = randomIntBetween(11, 49);
+  const usePlus = randomIntBetween(0, 1) === 1;
+  const answer = usePlus ? a * b + c : a * b - c;
+  const question = `(${a} × ${b}) ${usePlus ? '+' : '−'} ${c} = ?`;
+
+  const cid = generateSecureId('MTH');
+  const exp = Date.now() + 3 * 60 * 1000;
+  const secret = getEdgeSigningSecret(env);
+  const ansHash = await hmacSign(secret, `MATH_ANS:${cid}:${answer}`);
+  const payloadEncoded = base64UrlEncode(JSON.stringify({ cid, ansHash, exp }));
+  const sig = await hmacSign(secret, `MATH_TOK:${payloadEncoded}`);
+
+  return {
+    question,
+    challengeToken: `${payloadEncoded}.${sig}`,
+    expiresInSec: 180,
+  };
+}
+
+// Verify Server-Signed Math Quiz Answer & Enforce Single-Use in Firebase Firestore
+async function verifyAndConsumeMathChallenge(env, token, challengeToken, userAnswerRaw) {
+  if (!challengeToken || typeof challengeToken !== 'string') return false;
+  const parts = challengeToken.split('.');
+  if (parts.length !== 2) return false;
+
+  const [payloadEncoded, providedSig] = parts;
+  const secret = getEdgeSigningSecret(env);
+  const expectedSig = await hmacSign(secret, `MATH_TOK:${payloadEncoded}`);
+  if (!(await timingSafeEqualStrings(providedSig, expectedSig))) {
+    return false;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(base64UrlDecodeString(payloadEncoded));
+  } catch (_) {
+    return false;
+  }
+
+  if (!parsed || !parsed.cid || !parsed.ansHash || typeof parsed.exp !== 'number') {
+    return false;
+  }
+  if (Date.now() > parsed.exp) {
+    return false;
+  }
+
+  const parsedNum = Number(String(userAnswerRaw ?? '').trim());
+  if (!Number.isInteger(parsedNum)) {
+    return false;
+  }
+
+  // Single-use Firestore lock so an attacker cannot replay the same solved challenge
+  const consumed = await fsCreateDocStrict(env, token, 'used_challenges', parsed.cid, {
+    cid: parsed.cid,
+    usedAtMs: Date.now(),
+  });
+  if (!consumed) {
+    return false;
+  }
+
+  const expectedAnsHash = await hmacSign(secret, `MATH_ANS:${parsed.cid}:${parsedNum}`);
+  return timingSafeEqualStrings(parsed.ansHash, expectedAnsHash);
+}
+
 // Create Cryptographically Signed Edge Admin Session Token (7 Days Validity)
 async function createAdminSessionToken(env, email) {
   const nowMs = Date.now();
@@ -114,12 +205,10 @@ async function createAdminSessionToken(env, email) {
     exp: nowMs + 7 * 24 * 60 * 60 * 1000,
   };
   const encodedPayload = base64UrlEncode(JSON.stringify(payloadObj));
-  const secret = String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
-  const signature = await hmacSign(secret, `RT_ADMIN_V1:${encodedPayload}`);
+  const signature = await hmacSign(getEdgeSigningSecret(env), `RT_ADMIN_V1:${encodedPayload}`);
   return `rt_adm.${encodedPayload}.${signature}`;
 }
 
-// Verify Edge Admin Session Token on Every /api/admin/* Request
 async function verifyAdminRequest(request, env) {
   const authHeader = request.headers.get('Authorization') || '';
   if (!authHeader.startsWith('Bearer ') || !env.ADMIN_EMAIL) {
@@ -132,8 +221,7 @@ async function verifyAdminRequest(request, env) {
   }
 
   const [, encodedPayload, providedSig] = parts;
-  const secret = String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
-  const expectedSig = await hmacSign(secret, `RT_ADMIN_V1:${encodedPayload}`);
+  const expectedSig = await hmacSign(getEdgeSigningSecret(env), `RT_ADMIN_V1:${encodedPayload}`);
 
   if (!(await timingSafeEqualStrings(providedSig, expectedSig))) {
     return null;
@@ -310,9 +398,9 @@ async function fsDeleteDoc(env, token, path) {
   return res.ok;
 }
 
-// Security #9: Persistent Edge Brute-Force Rate Limiter
+// Security #9: Persistent Firebase Edge Brute-Force Rate Limiter
 async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, windowMs = 15 * 60 * 1000) {
-  const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `${bucket}:${ip}`)).slice(0, 24);
+  const ipHash = (await hmacSign(getEdgeSigningSecret(env), `${bucket}:${ip}`)).slice(0, 24);
   const path = `security_ratelimits/${ipHash}`;
   const now = Date.now();
   const record = await fsGetDoc(env, token, path);
@@ -331,21 +419,72 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
-async function isLoginLockedOut(env, token, ip) {
-  const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `admin_fail:${ip}`)).slice(0, 24);
-  const record = await fsGetDoc(env, token, `security_ratelimits/${ipHash}`);
-  if (!record) return false;
-  if (Date.now() > Number(record.resetAtMs || 0)) return false;
-  return Number(record.count || 0) >= 6;
+// Direct Firebase 5-Attempt / 15-Minute Admin Lockout Tracker
+async function getAdminLoginLockState(env, token, ip) {
+  const ipHash = (await hmacSign(getEdgeSigningSecret(env), `admin_fail5:${ip}`)).slice(0, 24);
+  const path = `security_ratelimits/${ipHash}`;
+  const record = await fsGetDoc(env, token, path);
+  const now = Date.now();
+
+  if (!record || now > Number(record.resetAtMs || 0)) {
+    return { locked: false, count: 0, retryAfterSec: 0, path };
+  }
+  const count = Number(record.count || 0);
+  if (count >= MAX_ADMIN_FAILED_ATTEMPTS) {
+    const retryAfterSec = Math.max(1, Math.ceil((Number(record.resetAtMs) - now) / 1000));
+    return { locked: true, count, retryAfterSec, path };
+  }
+  return { locked: false, count, retryAfterSec: 0, path };
 }
 
-async function recordFailedLoginAttempt(env, token, ip) {
-  await enforceEdgeRateLimit(env, token, ip, 'admin_fail', 6, 15 * 60 * 1000);
+async function incrementAdminFailedAttempt(env, token, ip, reason) {
+  const state = await getAdminLoginLockState(env, token, ip);
+  const now = Date.now();
+  const newCount = state.count + 1;
+  const resetAtMs = now + ADMIN_LOCKOUT_MS;
+
+  await fsSetDoc(env, token, state.path, {
+    count: newCount,
+    resetAtMs,
+    lastReason: reason,
+    updatedAtMs: now,
+  });
+
+  const ipTag = (await hmacSign(getEdgeSigningSecret(env), ip)).slice(0, 10).toUpperCase();
+  const logId = generateSecureId('SEC');
+  await fsSetDoc(env, token, `admin_audit_logs/${logId}`, {
+    logId,
+    event: newCount >= MAX_ADMIN_FAILED_ATTEMPTS ? 'BLOCKED_15MIN_LOCKOUT' : 'FAILED_LOGIN_ATTEMPT',
+    reason,
+    attemptNo: newCount,
+    ipSignature: ipTag,
+    createdAtMs: now,
+    createdAtISO: new Date(now).toISOString(),
+  });
+
+  return {
+    locked: newCount >= MAX_ADMIN_FAILED_ATTEMPTS,
+    attemptsRemaining: Math.max(0, MAX_ADMIN_FAILED_ATTEMPTS - newCount),
+    retryAfterSec: newCount >= MAX_ADMIN_FAILED_ATTEMPTS ? Math.ceil(ADMIN_LOCKOUT_MS / 1000) : 0,
+  };
 }
 
-async function clearFailedLoginAttempts(env, token, ip) {
-  const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `admin_fail:${ip}`)).slice(0, 24);
+async function clearAdminFailedAttempts(env, token, ip) {
+  const ipHash = (await hmacSign(getEdgeSigningSecret(env), `admin_fail5:${ip}`)).slice(0, 24);
   await fsDeleteDoc(env, token, `security_ratelimits/${ipHash}`);
+
+  const now = Date.now();
+  const ipTag = (await hmacSign(getEdgeSigningSecret(env), ip)).slice(0, 10).toUpperCase();
+  const logId = generateSecureId('SEC');
+  await fsSetDoc(env, token, `admin_audit_logs/${logId}`, {
+    logId,
+    event: 'ADMIN_LOGIN_SUCCESS',
+    reason: 'VERIFIED_MATH_AND_12CHAR_SECRET',
+    attemptNo: 0,
+    ipSignature: ipTag,
+    createdAtMs: now,
+    createdAtISO: new Date(now).toISOString(),
+  });
 }
 
 async function getStoreSettings(env, token) {
@@ -436,10 +575,30 @@ export async function onRequest(context) {
 
     const token = await getGoogleAccessToken(env);
 
-    // 1B. ZERO-DEPENDENCY EDGE ADMIN LOGIN (Works 100% in Incognito & Normal Mode)
+    // 1A. SERVER-SIGNED MATH SECURITY QUIZ CHALLENGE + CURRENT LOCK STATUS
+    if (route === 'admin-challenge' && request.method === 'GET') {
+      const lockState = await getAdminLoginLockState(env, token, ip);
+      const challenge = await createSignedMathChallenge(env);
+      return jsonResponse({
+        ok: true,
+        locked: lockState.locked,
+        retryAfterSec: lockState.retryAfterSec,
+        attemptsRemaining: Math.max(0, MAX_ADMIN_FAILED_ATTEMPTS - lockState.count),
+        question: challenge.question,
+        challengeToken: challenge.challengeToken,
+      });
+    }
+
+    // 1B. HARDENED FIREBASE-CONNECTED ADMIN LOGIN (Math Quiz + 12-Char Strong Password + 5-Fail = 15-Min Block)
     if (route === 'admin-login' && request.method === 'POST') {
-      if (await isLoginLockedOut(env, token, ip)) {
-        return jsonResponse({ error: '6 baar galat password ke karan 15 minute ke liye lock hai.' }, 429);
+      const lockState = await getAdminLoginLockState(env, token, ip);
+      if (lockState.locked) {
+        return jsonResponse({
+          error: `5 galat attempts ke karan IP 15 minute ke liye blocked hai. (${lockState.retryAfterSec}s bache hain)`,
+          locked: true,
+          retryAfterSec: lockState.retryAfterSec,
+          attemptsRemaining: 0,
+        }, 429);
       }
 
       if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
@@ -448,26 +607,77 @@ export async function onRequest(context) {
         }, 503);
       }
 
-      const body = await request.json();
-      const inputEmail = String(body.email || '').trim().toLowerCase();
-      const inputPass = String(body.password || '');
-
       const expectedEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
       const expectedPass = String(env.ADMIN_PASSWORD);
 
-      if (!inputEmail || !inputPass) {
-        return jsonResponse({ error: 'Admin Email aur Password dono bharein.' }, 400);
+      if (!isStrong12CharPassword(expectedPass)) {
+        return jsonResponse({
+          error: 'Security Policy: Cloudflare Secret ADMIN_PASSWORD kam se kam 12 characters (A-Z, a-z, 0-9, @#$%) ka hona chahiye.',
+        }, 503);
       }
 
+      const body = await request.json();
+      const inputEmail = String(body.email || '').trim().toLowerCase();
+      const inputPass = String(body.password || '');
+      const challengeToken = String(body.challengeToken || '');
+      const mathAnswer = body.mathAnswer;
+
+      // Step 1: Verify Server-Signed Math Quiz FIRST (Blocks bots & frontend JS tampering)
+      const mathValid = await verifyAndConsumeMathChallenge(env, token, challengeToken, mathAnswer);
+      const nextChallenge = await createSignedMathChallenge(env);
+
+      if (!mathValid) {
+        const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'WRONG_OR_EXPIRED_MATH_QUIZ');
+        return jsonResponse({
+          error: failInfo.locked
+            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            : `Galat Math Security Answer! (${failInfo.attemptsRemaining} attempts bache hain)`,
+          locked: failInfo.locked,
+          retryAfterSec: failInfo.retryAfterSec,
+          attemptsRemaining: failInfo.attemptsRemaining,
+          nextChallenge,
+        }, failInfo.locked ? 429 : 401);
+      }
+
+      // Step 2: Enforce 12-Character Strong Password Length
+      if (!inputEmail || inputPass.length < 12) {
+        const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'PASSWORD_UNDER_12_CHARS');
+        return jsonResponse({
+          error: failInfo.locked
+            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            : `Password kam se kam 12 characters ka hona chahiye! (${failInfo.attemptsRemaining} attempts bache hain)`,
+          locked: failInfo.locked,
+          retryAfterSec: failInfo.retryAfterSec,
+          attemptsRemaining: failInfo.attemptsRemaining,
+          nextChallenge,
+        }, failInfo.locked ? 429 : 401);
+      }
+
+      // Step 3: Constant-Time Email & Password Verification
       const emailMatch = await timingSafeEqualStrings(inputEmail, expectedEmail);
       const passMatch = await timingSafeEqualStrings(inputPass, expectedPass);
 
       if (!emailMatch || !passMatch) {
-        await recordFailedLoginAttempt(env, token, ip);
-        return jsonResponse({ error: 'Galat Admin Email ya Password. Dobara check karein.' }, 401);
+        const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'INVALID_ADMIN_CREDENTIALS');
+        return jsonResponse({
+          error: failInfo.locked
+            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            : `Galat Admin Email ya Password! (${failInfo.attemptsRemaining} attempts bache hain)`,
+          locked: failInfo.locked,
+          retryAfterSec: failInfo.retryAfterSec,
+          attemptsRemaining: failInfo.attemptsRemaining,
+          nextChallenge,
+        }, failInfo.locked ? 429 : 401);
       }
 
-      await clearFailedLoginAttempts(env, token, ip);
+      // Step 4: Clear Failure Counter, Log Success in Firebase & Issue 7-Day HMAC Session Token
+      await clearAdminFailedAttempts(env, token, ip);
+      await fsSetDoc(env, token, 'admin_registry/edge_super_admin', {
+        role: 'SUPER_ADMIN',
+        active: true,
+        lastLoginAtMs: Date.now(),
+      });
+
       const sessionToken = await createAdminSessionToken(env, expectedEmail);
 
       return jsonResponse({
@@ -593,7 +803,7 @@ export async function onRequest(context) {
 
       const quote = await computeServerOrderQuote(env, token, store, quantity, couponCode, true);
       const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
-      const qrVerifyToken = await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', `${serialNo}:${serverCreatedAtMs}`);
+      const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
       const paymentStatus = paymentMode === 'ONLINE_UPI'
         ? 'UTR_SUBMITTED_VERIFYING'
@@ -629,7 +839,7 @@ export async function onRequest(context) {
         invoiceId,
         customerName,
         phoneLast4: phone.slice(-4),
-        phoneHash: await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', phone),
+        phoneHash: await hmacSign(getEdgeSigningSecret(env), phone),
         productName: store.productName,
         quantity,
         unitPrice: quote.unitPrice,
@@ -748,7 +958,7 @@ export async function onRequest(context) {
     if (route === 'payment-webhook' && request.method === 'POST') {
       const signature = request.headers.get('X-Webhook-Signature') || '';
       const rawBody = await request.text();
-      const expectedSig = await hmacSign(env.WEBHOOK_SECRET || '', rawBody);
+      const expectedSig = await hmacSign(getEdgeSigningSecret(env), rawBody);
       if (!signature || signature !== expectedSig) {
         return jsonResponse({ error: 'Invalid webhook signature' }, 401);
       }
@@ -804,12 +1014,13 @@ export async function onRequest(context) {
       const adminSub = route.slice(6);
 
       if (adminSub === 'dashboard' && request.method === 'GET') {
-        const [settings, orders, warranties, apps, coupons] = await Promise.all([
+        const [settings, orders, warranties, apps, coupons, auditLogs] = await Promise.all([
           getStoreSettings(env, token),
           fsListCollection(env, token, 'orders', 250),
           fsListCollection(env, token, 'warranties', 250),
           fsListCollection(env, token, 'apps_links', 100),
           fsListCollection(env, token, 'coupons', 50),
+          fsListCollection(env, token, 'admin_audit_logs', 40),
         ]);
         const serverNowMs = Date.now();
         const enrichedWarranties = warranties.map((w) => ({
@@ -825,6 +1036,7 @@ export async function onRequest(context) {
           warranties: enrichedWarranties,
           apps,
           coupons,
+          auditLogs,
         });
       }
 
@@ -871,7 +1083,7 @@ export async function onRequest(context) {
         const serverExpiryAtMs = addExactSixMonthsUTC(serverCreatedAtMs);
         const invoiceId = generateSecureId('AVE');
         const serialNo = generateSecureId('RT');
-        const qrVerifyToken = await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', `${serialNo}:${serverCreatedAtMs}`);
+        const qrVerifyToken = await hmacSign(getEdgeSigningSecret(env), `${serialNo}:${serverCreatedAtMs}`);
 
         const discountAmount = 0;
         const shipping = 0;
@@ -884,7 +1096,7 @@ export async function onRequest(context) {
           invoiceId,
           customerName,
           phoneLast4: phone.slice(-4),
-          phoneHash: await hmacSign(env.WEBHOOK_SECRET || 'rt-lock', phone),
+          phoneHash: await hmacSign(getEdgeSigningSecret(env), phone),
           productName: store.productName,
           quantity,
           unitPrice: store.basePrice,
