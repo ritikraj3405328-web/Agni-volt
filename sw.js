@@ -1,9 +1,9 @@
 /**
  * AGNI VOLT ELECTRONIC — Royal Tank
- * Offline Multi-Page PWA & Two-Way Push Notification Service Worker (v3)
+ * Offline Multi-Page PWA & Two-Way Push Notification Service Worker (v4)
  */
 
-const CACHE_NAME = 'royal-tank-crystal-v3';
+const CACHE_NAME = 'royal-tank-crystal-v4';
 const APP_SHELL_URLS = [
   '/',
   '/warranty',
@@ -34,7 +34,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
 
-  // Never cache /api/* calls so server timestamps, pricing & security checks remain real-time
+  // Never cache /api/* calls so server timestamps, ₹200 renewals & security checks remain live
   if (reqUrl.pathname.startsWith('/api/') || event.request.method !== 'GET') {
     return;
   }
