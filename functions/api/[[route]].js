@@ -7,7 +7,7 @@
  * - Auto-amount UPI deep-link & Desktop QR generator
  * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
  * - Tamper-proof 6-month server-locked warranty & lifetime archive
- * - Rate-limited direct server Admin login + Google/Firebase token verification
+ * - Failed-attempt-only Admin brute-force lock + seamless token refresh
  */
 
 function jsonResponse(data, status = 200, extraHeaders = {}) {
@@ -260,6 +260,23 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
+async function isLoginLockedOut(env, token, ip) {
+  const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `admin_fail:${ip}`)).slice(0, 24);
+  const record = await fsGetDoc(env, token, `security_ratelimits/${ipHash}`);
+  if (!record) return false;
+  if (Date.now() > Number(record.resetAtMs || 0)) return false;
+  return Number(record.count || 0) >= 8;
+}
+
+async function recordFailedLoginAttempt(env, token, ip) {
+  await enforceEdgeRateLimit(env, token, ip, 'admin_fail', 8, 15 * 60 * 1000);
+}
+
+async function clearFailedLoginAttempts(env, token, ip) {
+  const ipHash = (await hmacSign(env.WEBHOOK_SECRET || 'rt-rl', `admin_fail:${ip}`)).slice(0, 24);
+  await fsDeleteDoc(env, token, `security_ratelimits/${ipHash}`);
+}
+
 // Security #1 & #8: Server-Side Admin Verification
 async function verifyAdminRequest(request, env, token) {
   const authHeader = request.headers.get('Authorization') || '';
@@ -405,11 +422,10 @@ export async function onRequest(context) {
 
     const token = await getGoogleAccessToken(env);
 
-    // 1B. DIRECT SERVER-SIDE ADMIN EMAIL & PASSWORD LOGIN (Security #1 & #9 — Bypasses Mobile Iframe Blocks)
+    // 1B. DIRECT SERVER-SIDE ADMIN EMAIL & PASSWORD LOGIN (Counts ONLY failed attempts)
     if (route === 'admin-login' && request.method === 'POST') {
-      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_login', 6, 15 * 60 * 1000);
-      if (!allowed) {
-        return jsonResponse({ error: 'Too many failed login attempts. Locked for 15 minutes.' }, 429);
+      if (await isLoginLockedOut(env, token, ip)) {
+        return jsonResponse({ error: 'Too many wrong password attempts. Wait 15 minutes and try again.' }, 429);
       }
 
       if (!env.ADMIN_EMAIL || !env.FIREBASE_WEB_API_KEY) {
@@ -425,6 +441,7 @@ export async function onRequest(context) {
       }
 
       if (email.toLowerCase() !== String(env.ADMIN_EMAIL).trim().toLowerCase()) {
+        await recordFailedLoginAttempt(env, token, ip);
         return jsonResponse({ error: 'Access Denied: Email does not match ADMIN_EMAIL in Cloudflare Secrets.' }, 403);
       }
 
@@ -443,9 +460,13 @@ export async function onRequest(context) {
 
       const signInData = await signInRes.json();
       if (!signInRes.ok || !signInData.idToken) {
+        await recordFailedLoginAttempt(env, token, ip);
         const fbErr = signInData?.error?.message || 'INVALID_LOGIN_CREDENTIALS';
-        return jsonResponse({ error: `Login Failed (${fbErr}). Check Firebase Authentication Users & Email/Password provider.` }, 401);
+        return jsonResponse({ error: `Login Failed (${fbErr}). Check password in Firebase Authentication → Users.` }, 401);
       }
+
+      // Reset failure counter on valid login so repeat logins always succeed
+      await clearFailedLoginAttempts(env, token, ip);
 
       await fsSetDoc(env, token, `admin_registry/${signInData.localId}`, {
         role: 'SUPER_ADMIN',
@@ -456,7 +477,36 @@ export async function onRequest(context) {
       return jsonResponse({
         ok: true,
         idToken: signInData.idToken,
+        refreshToken: signInData.refreshToken || '',
         email: signInData.email,
+      });
+    }
+
+    // 1C. SILENT ADMIN TOKEN REFRESH ENDPOINT (Prevents 1-hour expiry logout)
+    if (route === 'admin-refresh' && request.method === 'POST') {
+      const body = await request.json();
+      const refreshToken = String(body.refreshToken || '').trim();
+      if (!refreshToken || !env.FIREBASE_WEB_API_KEY) {
+        return jsonResponse({ error: 'Missing refresh token' }, 400);
+      }
+
+      const refRes = await fetch(
+        `https://securetoken.googleapis.com/v1/token?key=${env.FIREBASE_WEB_API_KEY}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`,
+        }
+      );
+      const refData = await refRes.json();
+      if (!refRes.ok || !refData.id_token) {
+        return jsonResponse({ error: 'Session expired. Please sign in again.' }, 401);
+      }
+
+      return jsonResponse({
+        ok: true,
+        idToken: refData.id_token,
+        refreshToken: refData.refresh_token || refreshToken,
       });
     }
 
@@ -776,7 +826,7 @@ export async function onRequest(context) {
     // PROTECTED ADMIN ROUTES (/api/admin/*) — STRICT SERVER-SIDE ROLE CHECK
     // =========================================================================
     if (route.startsWith('admin/')) {
-      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 80, 15 * 60 * 1000);
+      const allowed = await enforceEdgeRateLimit(env, token, ip, 'admin_api', 120, 15 * 60 * 1000);
       if (!allowed) return jsonResponse({ error: 'Admin rate limit exceeded' }, 429);
 
       const adminUser = await verifyAdminRequest(request, env, token);
@@ -972,6 +1022,6 @@ export async function onRequest(context) {
 
     return jsonResponse({ error: 'Route not found' }, 404);
   } catch (err) {
-    return jsonResponse({ error: 'Internal server error' }, 500);
+    return jsonResponse({ error: err && err.message ? err.message : 'Internal server error' }, 500);
   }
 }
