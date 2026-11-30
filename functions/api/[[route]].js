@@ -1,7 +1,8 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Direct Firebase Firestore Security + Simple Single+Single=Double Digit Anti-Tamper Math Quiz
+ * Direct Firebase Firestore Security + Live Health Diagnostics
+ * + Simple Single+Single=Double Digit Anti-Tamper Math Quiz
  * + 12-Char Strong Password + Strict 5 Failed Attempts = 15-Minute Firebase Lockout
  * + All 12 Security Rules Intact & Uncut
  */
@@ -128,11 +129,11 @@ async function createSignedMathChallenge(env) {
     a = 8;
     b = 7;
   }
-  const answer = a + b; // Always double digit (10 to 18)
+  const answer = a + b;
   const question = `${a} + ${b} = ?`;
 
   const cid = generateSecureId('MTH');
-  const exp = Date.now() + 5 * 60 * 1000;
+  const exp = Date.now() + 10 * 60 * 1000;
   const secret = getEdgeSigningSecret(env);
   const ansHash = await hmacSign(secret, `MATH_ANS:${cid}:${answer}`);
   const payloadEncoded = base64UrlEncode(JSON.stringify({ cid, ansHash, exp }));
@@ -141,54 +142,72 @@ async function createSignedMathChallenge(env) {
   return {
     question,
     challengeToken: `${payloadEncoded}.${sig}`,
-    expiresInSec: 300,
+    expiresInSec: 600,
   };
 }
 
-// Verify Server-Signed Math Quiz Answer & Enforce Single-Use in Firebase Firestore via Atomic PATCH
+// Verify Server-Signed Math Quiz Answer & Enforce Single-Use in Firebase Firestore
 async function verifyAndConsumeMathChallenge(env, token, challengeToken, userAnswerRaw) {
-  if (!challengeToken || typeof challengeToken !== 'string') return false;
+  if (!challengeToken || typeof challengeToken !== 'string') {
+    return { valid: false, reason: 'Math challenge token missing. Refresh page.' };
+  }
   const parts = challengeToken.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) {
+    return { valid: false, reason: 'Invalid math challenge signature format.' };
+  }
 
   const [payloadEncoded, providedSig] = parts;
   const secret = getEdgeSigningSecret(env);
   const expectedSig = await hmacSign(secret, `MATH_TOK:${payloadEncoded}`);
   if (!(await timingSafeEqualStrings(providedSig, expectedSig))) {
-    return false;
+    return { valid: false, reason: 'Math challenge signature tampered.' };
   }
 
   let parsed;
   try {
     parsed = JSON.parse(base64UrlDecodeString(payloadEncoded));
   } catch (_) {
-    return false;
+    return { valid: false, reason: 'Corrupted math challenge payload.' };
   }
 
   if (!parsed || !parsed.cid || !parsed.ansHash || typeof parsed.exp !== 'number') {
-    return false;
+    return { valid: false, reason: 'Incomplete math challenge token.' };
   }
   if (Date.now() > parsed.exp) {
-    return false;
+    return { valid: false, reason: 'Math challenge expired. Naya sawal solve karein.' };
   }
 
   const cleanedAns = String(userAnswerRaw ?? '').trim();
   if (!/^[0-9]{1,3}$/.test(cleanedAns)) {
-    return false;
+    return { valid: false, reason: 'Math answer sirf digits me likhein.' };
   }
   const parsedNum = parseInt(cleanedAns, 10);
 
-  // Atomic create-only lock in Firebase Firestore (prevents replay even if JS is modified)
-  const consumed = await fsCreateIfNotExists(env, token, `used_challenges/${parsed.cid}`, {
+  // Verify mathematical answer FIRST before touching Firestore
+  const expectedAnsHash = await hmacSign(secret, `MATH_ANS:${parsed.cid}:${parsedNum}`);
+  const answerMatches = await timingSafeEqualStrings(parsed.ansHash, expectedAnsHash);
+  if (!answerMatches) {
+    return { valid: false, reason: 'WRONG_MATH_ANSWER' };
+  }
+
+  // Atomic single-use lock in Firebase Firestore
+  const writeRes = await fsCreateIfNotExistsDetailed(env, token, `used_challenges/${parsed.cid}`, {
     cid: parsed.cid,
     usedAtMs: Date.now(),
   });
-  if (!consumed) {
-    return false;
+
+  if (!writeRes.ok) {
+    if (writeRes.status === 409 || writeRes.status === 412) {
+      return { valid: false, reason: 'Math challenge already used. Naya sawal solve karein.' };
+    }
+    return {
+      valid: false,
+      firestoreError: true,
+      reason: `Firebase Firestore Error (${writeRes.status}): ${writeRes.errorMessage}`,
+    };
   }
 
-  const expectedAnsHash = await hmacSign(secret, `MATH_ANS:${parsed.cid}:${parsedNum}`);
-  return timingSafeEqualStrings(parsed.ansHash, expectedAnsHash);
+  return { valid: true };
 }
 
 // Create Cryptographically Signed Edge Admin Session Token (7 Days Validity)
@@ -238,7 +257,7 @@ async function verifyAdminRequest(request, env) {
 
 async function getGoogleAccessToken(env) {
   if (!env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY || !env.FIREBASE_PROJECT_ID) {
-    throw new Error('Server configuration missing in Cloudflare Environment Variables');
+    throw new Error('Server secrets missing in Cloudflare (FIREBASE_CLIENT_EMAIL / FIREBASE_PRIVATE_KEY / FIREBASE_PROJECT_ID)');
   }
   const projectId = String(env.FIREBASE_PROJECT_ID).trim();
   const clientEmail = String(env.FIREBASE_CLIENT_EMAIL).trim();
@@ -253,7 +272,8 @@ async function getGoogleAccessToken(env) {
   };
 
   const unsignedJwt = `${base64UrlEncode(JSON.stringify(header))}.${base64UrlEncode(JSON.stringify(claim))}`;
-  const pemClean = env.FIREBASE_PRIVATE_KEY
+  const pemClean = String(env.FIREBASE_PRIVATE_KEY)
+    .replace(/^["']|["']$/g, '')
     .replace(/\\n/g, '\n')
     .replace('-----BEGIN PRIVATE KEY-----', '')
     .replace('-----END PRIVATE KEY-----', '')
@@ -281,7 +301,9 @@ async function getGoogleAccessToken(env) {
     body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
   });
   const tokenJson = await tokenRes.json();
-  if (!tokenJson.access_token) throw new Error(`Failed to obtain server token (${projectId})`);
+  if (!tokenJson.access_token) {
+    throw new Error(`Google OAuth failed for project "${projectId}": ${tokenJson.error_description || tokenJson.error || 'Unknown error'}`);
+  }
   return tokenJson.access_token;
 }
 
@@ -329,6 +351,15 @@ function fromFirestoreFields(fields = {}) {
   return out;
 }
 
+async function parseFirestoreError(res) {
+  try {
+    const errJson = await res.json();
+    return errJson?.error?.message || errJson?.error?.status || `HTTP ${res.status}`;
+  } catch (_) {
+    return `HTTP ${res.status}`;
+  }
+}
+
 async function fsGetDoc(env, token, path) {
   const projectId = String(env.FIREBASE_PROJECT_ID).trim();
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`;
@@ -343,7 +374,7 @@ async function fsGetDoc(env, token, path) {
   };
 }
 
-async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
+async function fsSetDocDetailed(env, token, path, payload, expectedUpdateTime = null) {
   const projectId = String(env.FIREBASE_PROJECT_ID).trim();
   const cleanPayload = { ...payload };
   delete cleanPayload.id;
@@ -362,11 +393,16 @@ async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
     },
     body: JSON.stringify({ fields: toFirestoreFields(cleanPayload) }),
   });
-  return res.ok;
+  if (res.ok) return { ok: true, status: res.status };
+  return { ok: false, status: res.status, errorMessage: await parseFirestoreError(res) };
 }
 
-// Atomic Create-Only Document (Fails if doc already exists — blocks replay attacks)
-async function fsCreateIfNotExists(env, token, path, payload) {
+async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
+  const r = await fsSetDocDetailed(env, token, path, payload, expectedUpdateTime);
+  return r.ok;
+}
+
+async function fsCreateIfNotExistsDetailed(env, token, path, payload) {
   const projectId = String(env.FIREBASE_PROJECT_ID).trim();
   const cleanPayload = { ...payload };
   delete cleanPayload.id;
@@ -381,7 +417,8 @@ async function fsCreateIfNotExists(env, token, path, payload) {
     },
     body: JSON.stringify({ fields: toFirestoreFields(cleanPayload) }),
   });
-  return res.ok;
+  if (res.ok) return { ok: true, status: res.status };
+  return { ok: false, status: res.status, errorMessage: await parseFirestoreError(res) };
 }
 
 async function fsListCollection(env, token, collectionName, limit = 100) {
@@ -427,7 +464,7 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
-// Direct Firebase 5-Attempt / 15-Minute Admin Lockout Tracker (Immune to Mobile IPv6 Rotation)
+// Direct Firebase 5-Attempt / 15-Minute Admin Lockout Tracker
 const ADMIN_GATE_LOCK_PATH = 'security_ratelimits/admin_gate_lock_v1';
 
 async function getAdminLoginLockState(env, token) {
@@ -451,12 +488,22 @@ async function incrementAdminFailedAttempt(env, token, ip, reason) {
   const newCount = state.count + 1;
   const resetAtMs = now + ADMIN_LOCKOUT_MS;
 
-  await fsSetDoc(env, token, ADMIN_GATE_LOCK_PATH, {
+  const saveRes = await fsSetDocDetailed(env, token, ADMIN_GATE_LOCK_PATH, {
     count: newCount,
     resetAtMs,
     lastReason: reason,
     updatedAtMs: now,
   });
+
+  if (!saveRes.ok) {
+    return {
+      firestoreError: true,
+      errorMessage: `Firebase Firestore Error (${saveRes.status}): ${saveRes.errorMessage}`,
+      locked: false,
+      attemptsRemaining: Math.max(0, MAX_ADMIN_FAILED_ATTEMPTS - newCount),
+      retryAfterSec: 0,
+    };
+  }
 
   const ipTag = (await hmacSign(getEdgeSigningSecret(env), ip)).slice(0, 10).toUpperCase();
   const logId = generateSecureId('SEC');
@@ -471,6 +518,7 @@ async function incrementAdminFailedAttempt(env, token, ip, reason) {
   });
 
   return {
+    firestoreError: false,
     locked: newCount >= MAX_ADMIN_FAILED_ATTEMPTS,
     attemptsRemaining: Math.max(0, MAX_ADMIN_FAILED_ATTEMPTS - newCount),
     retryAfterSec: newCount >= MAX_ADMIN_FAILED_ATTEMPTS ? Math.ceil(ADMIN_LOCKOUT_MS / 1000) : 0,
@@ -582,12 +630,23 @@ export async function onRequest(context) {
 
     const token = await getGoogleAccessToken(env);
 
-    // 1A. SERVER-SIGNED SIMPLE MATH SECURITY QUIZ + FIREBASE LOCK STATUS
+    // 1A. SERVER-SIGNED SIMPLE MATH SECURITY QUIZ + LIVE FIREBASE CONNECTION CHECK
     if (route === 'admin-challenge' && request.method === 'GET') {
       const lockState = await getAdminLoginLockState(env, token);
       const challenge = await createSignedMathChallenge(env);
+
+      // Verify Firebase Firestore read/write health right away
+      const pingCheck = await fsSetDocDetailed(env, token, 'security_ratelimits/edge_ping', {
+        lastPingAtMs: Date.now(),
+      });
+
       return jsonResponse({
         ok: true,
+        firestoreConnected: pingCheck.ok,
+        firestoreError: pingCheck.ok
+          ? ''
+          : `Firebase Firestore Error (${pingCheck.status}): ${pingCheck.errorMessage}`,
+        projectId: String(env.FIREBASE_PROJECT_ID || '').trim(),
         locked: lockState.locked,
         retryAfterSec: lockState.retryAfterSec,
         attemptsRemaining: Math.max(0, MAX_ADMIN_FAILED_ATTEMPTS - lockState.count),
@@ -630,15 +689,33 @@ export async function onRequest(context) {
       const mathAnswer = body.mathAnswer;
 
       // Step 1: Verify Server-Signed Math Quiz FIRST (Single-use in Firebase Firestore)
-      const mathValid = await verifyAndConsumeMathChallenge(env, token, challengeToken, mathAnswer);
+      const mathCheck = await verifyAndConsumeMathChallenge(env, token, challengeToken, mathAnswer);
       const nextChallenge = await createSignedMathChallenge(env);
 
-      if (!mathValid) {
-        const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'WRONG_OR_EXPIRED_MATH_QUIZ');
+      if (!mathCheck.valid) {
+        if (mathCheck.firestoreError) {
+          return jsonResponse({
+            error: `${mathCheck.reason} — Firebase Console me Firestore Database (Production Mode) create/enable karein.`,
+            nextChallenge,
+          }, 503);
+        }
+
+        const failInfo = await incrementAdminFailedAttempt(env, token, ip, mathCheck.reason || 'WRONG_MATH_QUIZ');
+        if (failInfo.firestoreError) {
+          return jsonResponse({
+            error: failInfo.errorMessage,
+            nextChallenge,
+          }, 503);
+        }
+
+        const baseMsg = mathCheck.reason === 'WRONG_MATH_ANSWER'
+          ? 'Galat Math Security Answer!'
+          : mathCheck.reason;
+
         return jsonResponse({
           error: failInfo.locked
             ? '5 galat attempts poore! Firebase Security block 15 minute ke liye active ho gaya hai.'
-            : `Galat Math Security Answer! (${failInfo.attemptsRemaining} attempts bache hain)`,
+            : `${baseMsg} (${failInfo.attemptsRemaining} attempts bache hain)`,
           locked: failInfo.locked,
           retryAfterSec: failInfo.retryAfterSec,
           attemptsRemaining: failInfo.attemptsRemaining,
@@ -797,14 +874,17 @@ export async function onRequest(context) {
       const serverCreatedAtMs = Date.now();
 
       if (paymentMode === 'ONLINE_UPI') {
-        const utrLocked = await fsCreateIfNotExists(env, token, `used_utrs/${utrNumber}`, {
+        const utrRes = await fsCreateIfNotExistsDetailed(env, token, `used_utrs/${utrNumber}`, {
           utrNumber,
           invoiceId,
           serialNo,
           submittedAtMs: serverCreatedAtMs,
         });
-        if (!utrLocked) {
-          return jsonResponse({ error: 'This 12-digit UTR number has already been used on another order.' }, 409);
+        if (!utrRes.ok) {
+          if (utrRes.status === 409 || utrRes.status === 412) {
+            return jsonResponse({ error: 'This 12-digit UTR number has already been used on another order.' }, 409);
+          }
+          return jsonResponse({ error: `Database Error (${utrRes.status}): ${utrRes.errorMessage}` }, 503);
         }
       }
 
@@ -868,8 +948,13 @@ export async function onRequest(context) {
         permanentArchive: true,
       };
 
-      await fsSetDoc(env, token, `orders/${invoiceId}`, orderRecord);
-      await fsSetDoc(env, token, `warranties/${serialNo}`, warrantyRecord);
+      const orderSave = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, orderRecord);
+      const warrantySave = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
+      if (!orderSave.ok || !warrantySave.ok) {
+        return jsonResponse({
+          error: `Database write failed (${orderSave.errorMessage || warrantySave.errorMessage}). Please try again.`,
+        }, 503);
+      }
 
       const waSummary = [
         `NEW ORDER - ROYAL TANK (AGNI VOLT ELECTRONIC)`,
@@ -1069,7 +1154,10 @@ export async function onRequest(context) {
           gstin,
           updatedAtMs: Date.now(),
         };
-        await fsSetDoc(env, token, 'config/public_store', updated);
+        const saveRes = await fsSetDocDetailed(env, token, 'config/public_store', updated);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
         return jsonResponse({ ok: true, settings: updated });
       }
 
@@ -1125,14 +1213,18 @@ export async function onRequest(context) {
           permanentArchive: true,
         };
 
-        await fsSetDoc(env, token, `warranties/${serialNo}`, warrantyRecord);
-        await fsSetDoc(env, token, `orders/${invoiceId}`, {
+        const wSave = await fsSetDocDetailed(env, token, `warranties/${serialNo}`, warrantyRecord);
+        const oSave = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, {
           ...warrantyRecord,
           phone,
           address,
           paymentStatus: 'PAID_VERIFIED',
           orderStatus: 'DELIVERED',
         });
+
+        if (!wSave.ok || !oSave.ok) {
+          return jsonResponse({ error: `Firestore Error: ${wSave.errorMessage || oSave.errorMessage}` }, 503);
+        }
 
         return jsonResponse({ ok: true, invoice: { ...warrantyRecord, address, gstin: store.gstin } });
       }
@@ -1152,7 +1244,10 @@ export async function onRequest(context) {
           paymentStatus: allowedPayStatuses.includes(body.paymentStatus) ? body.paymentStatus : order.paymentStatus,
           updatedAtMs: Date.now(),
         };
-        await fsSetDoc(env, token, `orders/${invoiceId}`, updated);
+        const saveRes = await fsSetDocDetailed(env, token, `orders/${invoiceId}`, updated);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
         return jsonResponse({ ok: true, order: updated });
       }
 
@@ -1184,7 +1279,10 @@ export async function onRequest(context) {
           active: body.active !== false,
           updatedAtMs: Date.now(),
         };
-        await fsSetDoc(env, token, `apps_links/${id}`, linkDoc);
+        const saveRes = await fsSetDocDetailed(env, token, `apps_links/${id}`, linkDoc);
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
         return jsonResponse({ ok: true, link: linkDoc });
       }
 
@@ -1195,13 +1293,16 @@ export async function onRequest(context) {
         const usesLeft = Math.max(1, Math.min(1000, Math.round(Number(body.usesLeft || 25))));
         if (code.length < 3) return jsonResponse({ error: 'Invalid coupon code' }, 400);
 
-        await fsSetDoc(env, token, `coupons/${code}`, {
+        const saveRes = await fsSetDocDetailed(env, token, `coupons/${code}`, {
           code,
           flatDiscount,
           usesLeft,
           active: true,
           createdAtMs: Date.now(),
         });
+        if (!saveRes.ok) {
+          return jsonResponse({ error: `Firestore Error: ${saveRes.errorMessage}` }, 503);
+        }
         return jsonResponse({ ok: true });
       }
     }
