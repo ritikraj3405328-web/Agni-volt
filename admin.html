@@ -457,7 +457,9 @@
     (() => {
       const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
       const TOKEN_STORE_KEY = 'rt_admin_session_token_v1';
+      const REFRESH_STORE_KEY = 'rt_admin_refresh_token_v1';
       let currentIdToken = sessionStorage.getItem(TOKEN_STORE_KEY) || '';
+      let currentRefreshToken = sessionStorage.getItem(REFRESH_STORE_KEY) || '';
       let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [] };
 
       function showToast(msg) {
@@ -480,6 +482,17 @@
         showToast(msg);
       }
 
+      function saveSessionTokens(idToken, refreshToken = '') {
+        currentIdToken = idToken || '';
+        if (currentIdToken) sessionStorage.setItem(TOKEN_STORE_KEY, currentIdToken);
+        else sessionStorage.removeItem(TOKEN_STORE_KEY);
+
+        if (refreshToken) {
+          currentRefreshToken = refreshToken;
+          sessionStorage.setItem(REFRESH_STORE_KEY, currentRefreshToken);
+        }
+      }
+
       function openWorkspaceUI() {
         document.getElementById('admin-login-gate').style.display = 'none';
         document.getElementById('admin-workspace').style.display = 'flex';
@@ -488,13 +501,14 @@
 
       function lockWorkspaceUI() {
         currentIdToken = '';
+        currentRefreshToken = '';
         sessionStorage.removeItem(TOKEN_STORE_KEY);
+        sessionStorage.removeItem(REFRESH_STORE_KEY);
         document.getElementById('admin-login-gate').style.display = 'block';
         document.getElementById('admin-workspace').style.display = 'none';
         document.getElementById('btn-admin-logout').style.display = 'none';
       }
 
-      // Clear any browser autofill on load so fields start clean
       window.addEventListener('load', () => {
         setTimeout(() => {
           if (!currentIdToken) {
@@ -509,14 +523,42 @@
         firebase.initializeApp(window.__RT_FIREBASE_CONFIG__);
       }
 
+      async function trySilentTokenRefresh() {
+        if (!currentRefreshToken) return false;
+        try {
+          const ref = await apiRequest('admin-refresh', {
+            method: 'POST',
+            body: JSON.stringify({ refreshToken: currentRefreshToken }),
+          });
+          if (ref && ref.idToken) {
+            saveSessionTokens(ref.idToken, ref.refreshToken);
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
       async function adminApi(subRoute, options = {}) {
-        return apiRequest(`admin/${subRoute}`, {
-          ...options,
-          headers: {
-            ...(options.headers || {}),
-            Authorization: `Bearer ${currentIdToken}`,
-          },
-        });
+        try {
+          return await apiRequest(`admin/${subRoute}`, {
+            ...options,
+            headers: {
+              ...(options.headers || {}),
+              Authorization: `Bearer ${currentIdToken}`,
+            },
+          });
+        } catch (err) {
+          if (String(err.message || '').includes('Unauthorized') && await trySilentTokenRefresh()) {
+            return await apiRequest(`admin/${subRoute}`, {
+              ...options,
+              headers: {
+                ...(options.headers || {}),
+                Authorization: `Bearer ${currentIdToken}`,
+              },
+            });
+          }
+          throw err;
+        }
       }
 
       // Admin Tab Switcher
@@ -529,8 +571,8 @@
         });
       });
 
-      // Restore existing session token if valid
-      if (currentIdToken) {
+      // Restore existing session token or refresh automatically
+      if (currentIdToken || currentRefreshToken) {
         loadAdminDashboard()
           .then(() => openWorkspaceUI())
           .catch(() => lockWorkspaceUI());
@@ -542,8 +584,8 @@
           if (!user) return;
           try {
             showAuthError('');
-            currentIdToken = await user.getIdToken(true);
-            sessionStorage.setItem(TOKEN_STORE_KEY, currentIdToken);
+            const tok = await user.getIdToken(true);
+            saveSessionTokens(tok, user.refreshToken || '');
             await loadAdminDashboard();
             openWorkspaceUI();
           } catch (err) {
@@ -554,7 +596,7 @@
         });
       }
 
-      // 1. Google Sign-In Button (Popup mode to avoid cross-origin redirect loop)
+      // 1. Google Sign-In Button
       document.getElementById('btn-google-admin').addEventListener('click', async () => {
         if (!firebase.apps.length) {
           showAuthError('Check FIREBASE_WEB_API_KEY in Cloudflare Pages Secrets.');
@@ -573,11 +615,11 @@
         } catch (err) {
           const code = err && err.code ? err.code : '';
           if (code === 'auth/popup-blocked') {
-            showAuthError('Browser blocked the Google popup. Allow popups for agni-volt.pages.dev OR use Email & Password below.');
+            showAuthError('Browser blocked Google popup. Allow popups for agni-volt.pages.dev OR use Email & Password below.');
           } else if (code === 'auth/unauthorized-domain') {
             showAuthError('Add agni-volt.pages.dev in Firebase Console → Authentication → Settings → Authorized domains.');
           } else {
-            showAuthError(err.message || 'Google Sign-In failed. Use Email & Password below.');
+            showAuthError(err.message || 'Google Sign-In failed. Add redirect URI in Google Cloud Console or use Email & Password.');
           }
         } finally {
           btn.disabled = false;
@@ -600,8 +642,7 @@
             method: 'POST',
             body: JSON.stringify({ email, password }),
           });
-          currentIdToken = authRes.idToken;
-          sessionStorage.setItem(TOKEN_STORE_KEY, currentIdToken);
+          saveSessionTokens(authRes.idToken, authRes.refreshToken);
           await loadAdminDashboard();
           openWorkspaceUI();
           showToast('✔ Admin HQ Unlocked!');
