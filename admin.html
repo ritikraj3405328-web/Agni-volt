@@ -11,58 +11,72 @@
   <style>
     .admin-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(2, 1fr);
       gap: 10px;
+    }
+    @media (min-width: 680px) {
+      .admin-kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+      }
     }
     .kpi-tile {
       background: linear-gradient(145deg, #0B192C 0%, #102A43 100%);
       color: #FFFFFF;
       border-radius: 17px;
-      padding: 14px;
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 13px 12px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      min-width: 0;
     }
     .kpi-tile .kpi-lbl {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       color: #94A3B8;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.4px;
     }
     .kpi-tile .kpi-val {
-      font-size: 21px;
+      font-size: 19px;
       font-weight: 800;
       color: #38BDF8;
       margin-top: 4px;
+      word-break: break-word;
     }
-    .admin-nav-scroll {
-      display: flex;
+    .admin-desktop-bar {
+      display: none;
+      flex-wrap: wrap;
       gap: 7px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-      scrollbar-width: none;
     }
-    .admin-nav-scroll::-webkit-scrollbar { display: none; }
-    .admin-tab-btn {
+    @media (min-width: 900px) {
+      .admin-desktop-bar {
+        display: flex;
+      }
+    }
+    .admin-desk-pill {
       border: 1px solid var(--border-crystal);
       background: #FFFFFF;
       color: var(--text-secondary);
-      border-radius: 12px;
-      padding: 9px 14px;
+      border-radius: 11px;
+      padding: 8px 12px;
       font-family: inherit;
       font-size: 12px;
       font-weight: 800;
-      white-space: nowrap;
       cursor: pointer;
-      transition: all 0.22s var(--spring);
+      transition: all 0.2s var(--spring);
     }
-    .admin-tab-btn.active {
+    .admin-desk-pill.active,
+    .admin-desk-pill:hover {
       background: linear-gradient(135deg, #0284C7, #06B6D4);
       color: #FFFFFF;
       border-color: transparent;
-      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.3);
     }
-    .admin-pane { display: none; }
-    .admin-pane.active { display: block; animation: cardRise 0.35s var(--spring) both; }
+    .admin-pane {
+      display: none;
+    }
+    .admin-pane.active {
+      display: block;
+      animation: cardRise 0.32s var(--spring) both;
+    }
     .data-row-card {
       background: #FFFFFF;
       border: 1px solid var(--border-crystal);
@@ -79,7 +93,7 @@
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 800;
     }
     .pill-green { background: #DCFCE7; color: #15803D; }
@@ -88,8 +102,8 @@
     .pill-blue { background: #E0F2FE; color: #0369A1; }
     .bulk-qr-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 10px;
       margin-top: 14px;
     }
     .qr-sticker {
@@ -179,18 +193,29 @@
       background: #EF4444;
       transition: width 0.25s ease, background 0.25s ease;
     }
+    .quick-module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    @media (min-width: 680px) {
+      .quick-module-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
   </style>
 </head>
 <body>
   <div id="rt-toast" class="rt-toast" role="status" aria-live="polite"></div>
 
   <div class="announcement-strip">
-    AGNI VOLT ELECTRONIC • Firebase-Synced Zero-Trust Admin Gate
+    AGNI VOLT ELECTRONIC • Master Admin Command HQ (Firebase Locked)
   </div>
 
   <header class="crystal-header no-print">
     <div class="header-inner">
-      <a href="/" class="brand-lockup">
+      <div class="brand-lockup" style="cursor:pointer;" id="btn-header-home-pane">
         <div class="brand-emblem" aria-hidden="true">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
@@ -201,20 +226,25 @@
           <div class="brand-title">Master Admin HQ</div>
           <div class="brand-sub">ROYAL TANK • AGNI VOLT</div>
         </div>
-      </a>
+      </div>
 
       <div class="header-actions">
+        <button type="button" id="btn-admin-back-pane" class="icon-chip-btn" style="display:none;">
+          ← Back
+        </button>
         <button type="button" id="btn-admin-logout" class="icon-chip-btn" style="display:none;color:#B91C1C;">
           Sign Out
         </button>
-        <a href="/" class="icon-chip-btn">← Store</a>
+        <a href="/" class="icon-chip-btn" id="btn-exit-store">Store ↗</a>
       </div>
     </div>
   </header>
 
   <main class="page-shell">
-    <!-- GATE 1: SIMPLE SINGLE+SINGLE MATH QUIZ + 12-CHAR STRONG PASSWORD + 5-FAIL 15-MIN FIREBASE LOCKOUT -->
-    <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:14px auto;width:100%;">
+    <!-- =================================================================== -->
+    <!-- GATE 1: HARDENED ADMIN SECURITY GATE (MATH QUIZ + 12-CHAR + 5-FAIL) -->
+    <!-- =================================================================== -->
+    <section id="admin-login-gate" class="crystal-card" style="max-width:460px;margin:12px auto;width:100%;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <div class="section-kicker" style="margin-bottom:0;">
           <span class="pulse-dot"></span>
@@ -230,7 +260,6 @@
         Protected by Server-Signed Math Quiz & 12-Character Strong Password. 5 galat attempts par Firebase server 15 minute ke liye block kar dega.
       </p>
 
-      <!-- Live Firebase Firestore Connection Status Strip -->
       <div id="fb-health-strip" class="fb-health-strip">
         <span id="fb-health-text">Checking Firebase Firestore connection...</span>
       </div>
@@ -257,7 +286,6 @@
           </div>
         </div>
 
-        <!-- Simple Single + Single = Double Digit Server-Signed Math Security Quiz -->
         <div class="math-quiz-box">
           <div class="math-quiz-header">
             <span style="font-size:11px;font-weight:800;color:#7DD3FC;letter-spacing:0.5px;">🧮 ANTI-HACKER MATH QUIZ</span>
@@ -275,68 +303,116 @@
       </form>
     </section>
 
-    <!-- GATE 2: FULL 15+ FEATURE MASTER ADMIN CONTROL DASHBOARD -->
+    <!-- =================================================================== -->
+    <!-- GATE 2: FULL-FEATURED MASTER ADMIN CONTROL WORKSPACE                -->
+    <!-- =================================================================== -->
     <div id="admin-workspace" style="display:none;flex-direction:column;gap:16px;">
-      <!-- Top Live KPI Summary Strip -->
-      <section class="crystal-card no-print">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <!-- Desktop / Laptop Multi-Row Quick Module Bar (Zero Horizontal Overflow) -->
+      <div class="admin-desktop-bar no-print">
+        <button type="button" class="admin-desk-pill active" data-open-pane="pane-overview">📊 Overview & Profit</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-invoice">🧾 Create GST Bill</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-vault">🛡️ Saved Invoices Vault</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-orders">📦 Orders & Courier</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-renewals">🔄 ₹200 Renewals</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-crm">👥 Customers (CRM)</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-inventory">🏭 Stock & Batches</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-expenses">💸 Expenses & Khata</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-partners">🤝 Mistri & Dealers</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-apps">🚀 Our Apps Links</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-pricing">💰 Price & ₹200 Fee</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-coupons">🎟️ Coupons & Push</button>
+        <button type="button" class="admin-desk-pill" data-open-pane="pane-security">🚨 Security Logs</button>
+      </div>
+
+      <!-- PANE 1: LIVE BUSINESS ANALYTICS & NET PROFIT OVERVIEW -->
+      <section id="pane-overview" class="crystal-card admin-pane active">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
           <div>
             <div class="section-kicker" style="margin-bottom:4px;"><span>📊 LIVE BUSINESS COMMAND</span></div>
             <h2 style="font-size:19px;font-weight:800;">AGNI VOLT ELECTRONIC — Overview</h2>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" id="btn-refresh-admin" class="btn-secondary-crystal" style="padding:8px 13px;font-size:12px;">↻ Sync Live</button>
-            <button type="button" id="btn-export-csv" class="btn-secondary-crystal" style="padding:8px 13px;font-size:12px;">⬇ Export CSV</button>
+            <button type="button" id="btn-export-csv" class="btn-secondary-crystal" style="padding:8px 13px;font-size:12px;">⬇ Export Full CSV</button>
           </div>
         </div>
 
         <div class="admin-kpi-grid">
           <div class="kpi-tile">
-            <div class="kpi-lbl">Gross Revenue</div>
+            <div class="kpi-lbl">Total Gross Revenue</div>
             <div class="kpi-val mono" id="kpi-revenue">₹0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Net Profit (After Exp)</div>
+            <div class="kpi-val mono" id="kpi-net-profit" style="color:#34D399;">₹0</div>
           </div>
           <div class="kpi-tile">
             <div class="kpi-lbl">18% GST Collected</div>
             <div class="kpi-val mono" id="kpi-gst" style="color:#67E8F9;">₹0</div>
           </div>
           <div class="kpi-tile">
+            <div class="kpi-lbl">₹200 Renewal Income</div>
+            <div class="kpi-val mono" id="kpi-renewal-rev" style="color:#FBBF24;">₹0</div>
+          </div>
+          <div class="kpi-tile">
             <div class="kpi-lbl">Active 6M Warranties</div>
             <div class="kpi-val mono" id="kpi-active-w" style="color:#34D399;">0</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-lbl">Archived / Expired</div>
-            <div class="kpi-val mono" id="kpi-expired-w" style="color:#FBBF24;">0</div>
+            <div class="kpi-lbl">Expired (Renew Due)</div>
+            <div class="kpi-val mono" id="kpi-expired-w" style="color:#F87171;">0</div>
           </div>
           <div class="kpi-tile">
-            <div class="kpi-lbl">Live Apps & Tools</div>
+            <div class="kpi-lbl">Ready Stock Units</div>
+            <div class="kpi-val mono" id="kpi-stock">0</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-lbl">Published Apps</div>
             <div class="kpi-val mono" id="kpi-apps">0</div>
+          </div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <div style="font-size:12px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.5px;">
+            QUICK JUMP TO BUSINESS TOOLS
+          </div>
+          <div class="quick-module-grid">
+            <button type="button" class="more-tile" data-open-pane="pane-invoice">
+              <div class="more-tile-icon">🧾</div>
+              <div class="more-tile-title">Create GST Invoice</div>
+              <div class="more-tile-sub">Colourful bill + QR + instant 6M start</div>
+            </button>
+            <button type="button" class="more-tile" data-open-pane="pane-vault">
+              <div class="more-tile-icon">🛡️</div>
+              <div class="more-tile-title">Saved Invoices Vault</div>
+              <div class="more-tile-sub">Lifetime archive + offline ₹200 renew</div>
+            </button>
+            <button type="button" class="more-tile" data-open-pane="pane-renewals">
+              <div class="more-tile-icon" style="background:#FEF3C7;color:#B45309;">🔄</div>
+              <div class="more-tile-title">₹200 Renewals</div>
+              <div class="more-tile-sub">Extended 6M plans & cash renewal</div>
+            </button>
+            <button type="button" class="more-tile" data-open-pane="pane-expenses">
+              <div class="more-tile-icon" style="background:#DCFCE7;color:#15803D;">💸</div>
+              <div class="more-tile-title">Expense & Profit</div>
+              <div class="more-tile-sub">Track PCB, parts & packaging cost</div>
+            </button>
           </div>
         </div>
       </section>
 
-      <!-- Admin Feature Switcher Tabs -->
-      <div class="admin-nav-scroll no-print" role="tablist">
-        <button type="button" class="admin-tab-btn active" data-pane="pane-invoice">🧾 Invoice & Warranty QR</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-vault">🛡️ Lifetime Warranty Vault</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-orders">📦 Orders & Dispatch</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-apps">🚀 Our Apps & Tools Links</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-pricing">💰 Price, GST & Store</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-coupons">🎟️ Coupons & Push Alerts</button>
-        <button type="button" class="admin-tab-btn" data-pane="pane-security">🚨 Firebase Security Logs</button>
-      </div>
-
-      <!-- TAB 1: INSTANT INVOICE + 6M WARRANTY + QR GENERATOR -->
-      <section id="pane-invoice" class="crystal-card admin-pane active">
-        <div class="section-kicker"><span>⚡ NO-LOGIN SERVER-LOCKED ACTIVATION</span></div>
-        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Generate Colourful GST Invoice & 6-Month Warranty QR</h3>
+      <!-- PANE 2: INSTANT COLOURFUL GST INVOICE + 6M WARRANTY GENERATOR -->
+      <section id="pane-invoice" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>⚡ IMMEDIATE SERVER-LOCKED ACTIVATION</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Generate Colourful GST Tax Invoice & 6-Month Warranty QR</h3>
         <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:14px;">
-          For Offline Shop buyers, Amazon, Flipkart, or Meesho orders. Warranty timer starts immediately on server timestamp and remains saved permanently even after expiry.
+          Every invoice generates two separate unique IDs (<strong>Invoice No</strong> & <strong>Serial No</strong>), starts the 6-month warranty clock immediately, saves permanently in Firebase, and prints with bottom QR & URL.
         </p>
 
         <form id="manual-invoice-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
           <div class="field-group">
-            <label class="field-label" for="m-name">Customer Name *</label>
-            <input class="crystal-input" id="m-name" type="text" required placeholder="Customer full name" />
+            <label class="field-label" for="m-name">Customer Full Name *</label>
+            <input class="crystal-input" id="m-name" type="text" required placeholder="Customer name" />
           </div>
           <div class="field-group">
             <label class="field-label" for="m-phone">10-Digit Mobile *</label>
@@ -355,53 +431,207 @@
               <option value="MEESHO">Meesho</option>
             </select>
           </div>
+          <div class="field-group">
+            <label class="field-label" for="m-pincode">6-Digit Pincode</label>
+            <input class="crystal-input mono" id="m-pincode" type="tel" maxlength="6" placeholder="800001" />
+          </div>
           <div class="field-group" style="grid-column:1/-1;">
-            <label class="field-label" for="m-address">Customer Address / City</label>
-            <input class="crystal-input" id="m-address" type="text" placeholder="Patna, Bihar" />
+            <label class="field-label" for="m-address">Customer Address / City *</label>
+            <input class="crystal-input" id="m-address" type="text" required placeholder="Patna, Bihar" />
           </div>
           <div style="grid-column:1/-1;">
             <button type="submit" id="btn-create-manual-inv" class="btn-cinematic">
-              Generate Server-Locked Invoice & Warranty QR →
+              🧾 Generate Colourful Invoice & Start 6M Warranty →
             </button>
           </div>
         </form>
 
-        <div id="admin-generated-invoice" style="display:none;margin-top:16px;"></div>
+        <div id="admin-generated-invoice" style="display:none;margin-top:18px;"></div>
       </section>
 
-      <!-- TAB 2: LIFETIME WARRANTY VAULT -->
+      <!-- PANE 3: LIFETIME SAVED INVOICES & WARRANTY VAULT -->
       <section id="pane-vault" class="crystal-card admin-pane">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
           <div>
-            <div class="section-kicker" style="margin-bottom:4px;"><span>🔒 IMMUTABLE SERVER ARCHIVE</span></div>
-            <h3 style="font-size:18px;font-weight:800;">Permanent Warranty Records (Active + Expired)</h3>
+            <div class="section-kicker" style="margin-bottom:4px;"><span>🔒 LIFETIME PERMANENT ARCHIVE</span></div>
+            <h3 style="font-size:18px;font-weight:800;">All Saved GST Invoices & Warranty Records</h3>
           </div>
           <button type="button" id="btn-print-qr-sheet" class="btn-secondary-crystal no-print" style="padding:8px 13px;font-size:12px;">
             🖨️ Print QR Stickers Sheet
           </button>
         </div>
 
-        <div style="display:grid;grid-template-columns:1.5fr 0.8fr;gap:9px;" class="no-print">
-          <input class="crystal-input" id="vault-search" type="search" placeholder="Search by Serial (RT-...), Invoice (AVE-...), Name, or Last 4 digits..." />
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:9px;" class="no-print">
+          <input class="crystal-input" id="vault-search" type="search" placeholder="Search Serial (RT-...), Invoice (AVE-...), Name, Last 4..." />
           <select class="crystal-select" id="vault-filter">
-            <option value="ALL">All Records (Lifetime)</option>
+            <option value="ALL">All Saved Bills (Lifetime)</option>
             <option value="ACTIVE">Active (Within 6M)</option>
-            <option value="EXPIRED">Expired (Archived)</option>
+            <option value="EXPIRED">Expired (Needs ₹200 Renew)</option>
           </select>
         </div>
+
+        <!-- Inline Colourful Bill Viewer Inside Vault -->
+        <div id="vault-bill-preview" style="display:none;margin-top:14px;"></div>
 
         <div id="admin-warranty-list"></div>
         <div id="bulk-qr-print-area" class="bulk-qr-grid" style="display:none;"></div>
       </section>
 
-      <!-- TAB 3: E-COMMERCE ORDERS & DISPATCH MANAGER -->
+      <!-- PANE 4: ORDERS, UTR VERIFICATION & COURIER DISPATCH MANAGER -->
       <section id="pane-orders" class="crystal-card admin-pane">
-        <div class="section-kicker"><span>🚚 STORE & MARKETPLACE FULFILLMENT</span></div>
-        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">Manage Customer Orders & UPI UTR Verification</h3>
+        <div class="section-kicker"><span>🚚 ORDERS, UTR & COURIER DISPATCH</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:6px;">Manage Orders, Verify UPI UTR & Add Tracking ID</h3>
         <div id="admin-orders-list"></div>
       </section>
 
-      <!-- TAB 4: "OUR APPS & TOOLS" ONE-CLICK LINK MANAGER -->
+      <!-- PANE 5: ₹200 / 6-MONTH WARRANTY RENEWALS LEDGER & OFFLINE RENEWAL -->
+      <section id="pane-renewals" class="crystal-card admin-pane">
+        <div class="section-kicker" style="background:rgba(217,119,6,0.14);color:#B45309;">
+          <span>🔄 RECURRING ₹200 / 6M WARRANTY INCOME</span>
+        </div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">₹200 Extended Warranty Renewals & Offline Cash Renewal</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:12px;">
+          If a buyer pays ₹200 cash at your shop or directly on WhatsApp, enter their Product Serial Number below to extend their warranty by +6 months (chained automatically).
+        </p>
+
+        <form id="offline-renewal-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;background:#FFFBEB;border:1.5px solid #FCD34D;padding:13px;border-radius:16px;">
+          <div class="field-group">
+            <label class="field-label" for="off-rnw-serial">Product Serial Number *</label>
+            <input class="crystal-input mono" id="off-rnw-serial" type="text" required placeholder="RT-20261130-XXXXXXXX" style="text-transform:uppercase;" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="off-rnw-note">Payment Mode / Note</label>
+            <input class="crystal-input" id="off-rnw-note" type="text" value="OFFLINE_CASH_200" placeholder="Cash / UPI Ref" />
+          </div>
+          <button type="submit" id="btn-off-rnw-submit" class="btn-cinematic btn-amber-gold">
+            ⚡ Renew +6M (₹200 Received) →
+          </button>
+        </form>
+
+        <div id="admin-renewals-list" style="margin-top:14px;"></div>
+      </section>
+
+      <!-- PANE 6: CUSTOMER CRM DIRECTORY -->
+      <section id="pane-crm" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>👥 CUSTOMER RELATIONSHIP DIRECTORY</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">All Royal Tank Buyers & 1-Click WhatsApp Follow-Up</h3>
+        <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
+          View total units purchased, active/expired warranty status, and message buyers whose 6-month warranty is expiring soon.
+        </p>
+        <div id="admin-crm-list"></div>
+      </section>
+
+      <!-- PANE 7: STOCK & PCB BATCH INVENTORY TRACKER -->
+      <section id="pane-inventory" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🏭 MANUFACTURING & STOCK BATCHES</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:10px;">Track PCB Lots, Enclosures & Ready Units</h3>
+
+        <form id="inventory-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+          <div class="field-group">
+            <label class="field-label" for="inv-item-name">Item / Batch Name *</label>
+            <input class="crystal-input" id="inv-item-name" type="text" required placeholder="e.g. Royal Tank Ready Units" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-batch-code">Batch Code</label>
+            <input class="crystal-input mono" id="inv-batch-code" type="text" placeholder="BATCH-2026-A" style="text-transform:uppercase;" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-units">Units Available *</label>
+            <input class="crystal-input mono" id="inv-units" type="number" min="0" max="100000" required placeholder="50" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="inv-cost">Making Cost / Unit (₹)</label>
+            <input class="crystal-input mono" id="inv-cost" type="number" min="0" max="100000" placeholder="320" />
+          </div>
+          <div class="field-group" style="grid-column:1/-1;">
+            <label class="field-label" for="inv-notes">Notes (IC, Relay, Enclosure Specs)</label>
+            <input class="crystal-input" id="inv-notes" type="text" placeholder="30A Relay + 220V-12V 1A PCB" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <button type="submit" class="btn-cinematic">Save Inventory Batch →</button>
+          </div>
+        </form>
+
+        <div id="admin-inventory-list" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- PANE 8: BUSINESS EXPENSES & NET PROFIT KHATA -->
+      <section id="pane-expenses" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>💸 EXPENSE & NET PROFIT KHATA</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:10px;">Record Components, PCB & Packaging Expenses</h3>
+
+        <form id="expense-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+          <div class="field-group">
+            <label class="field-label" for="exp-title">Expense Title *</label>
+            <input class="crystal-input" id="exp-title" type="text" required placeholder="e.g. JLCPCB 50 Boards" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="exp-cat">Category</label>
+            <select class="crystal-select" id="exp-cat">
+              <option value="PCB & ICs">PCB & ICs</option>
+              <option value="Enclosures & Wires">Enclosures & Wires</option>
+              <option value="Packaging & Courier">Packaging & Courier</option>
+              <option value="Marketing & Ads">Marketing & Ads</option>
+              <option value="Other">Other Business Cost</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="exp-amt">Amount Spent (₹) *</label>
+            <input class="crystal-input mono" id="exp-amt" type="number" min="1" max="1000000" required placeholder="2500" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="exp-note">Note</label>
+            <input class="crystal-input" id="exp-note" type="text" placeholder="Optional bill ref" />
+          </div>
+          <div style="grid-column:1/-1;">
+            <button type="submit" class="btn-cinematic">Add Expense Entry →</button>
+          </div>
+        </form>
+
+        <div id="admin-expenses-list" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- PANE 9: ELECTRICIAN / MISTRI & DEALER COMMISSION LEDGER -->
+      <section id="pane-partners" class="crystal-card admin-pane">
+        <div class="section-kicker"><span>🤝 MISTRI & DEALER NETWORK</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:10px;">Electrician / Mistri & Shop Dealer Commission Tracker</h3>
+
+        <form id="partner-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+          <div class="field-group">
+            <label class="field-label" for="ptr-name">Mistri / Dealer Name *</label>
+            <input class="crystal-input" id="ptr-name" type="text" required placeholder="e.g. Raju Electrician" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-phone">Mobile Number</label>
+            <input class="crystal-input mono" id="ptr-phone" type="tel" maxlength="10" placeholder="98XXXXXXXX" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-area">Area / Market</label>
+            <input class="crystal-input" id="ptr-area" type="text" placeholder="Kumhrar / Gaighat, Patna" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-code">Referral Code</label>
+            <input class="crystal-input mono" id="ptr-code" type="text" maxlength="20" placeholder="RAJU50" style="text-transform:uppercase;" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-installs">Installations Done</label>
+            <input class="crystal-input mono" id="ptr-installs" type="number" min="0" value="1" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-earned">Total Commission (₹)</label>
+            <input class="crystal-input mono" id="ptr-earned" type="number" min="0" value="100" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="ptr-paid">Commission Paid (₹)</label>
+            <input class="crystal-input mono" id="ptr-paid" type="number" min="0" value="0" />
+          </div>
+          <button type="submit" class="btn-cinematic">Save Partner Record →</button>
+        </form>
+
+        <div id="admin-partners-list" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- PANE 10: "OUR APPS & TOOLS" ONE-CLICK LINK MANAGER -->
       <section id="pane-apps" class="crystal-card admin-pane">
         <div class="section-kicker"><span>🌐 ECOSYSTEM LINK CONTROLLER</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Add / Edit Apps, Websites & Tools</h3>
@@ -444,15 +674,19 @@
         <div id="admin-apps-list" style="margin-top:14px;"></div>
       </section>
 
-      <!-- TAB 5: STORE PRICE, STOCK & ANNOUNCEMENT CONTROLLER -->
+      <!-- PANE 11: STORE PRICE, ₹200 RENEWAL FEE, GST & STOCK SETTINGS -->
       <section id="pane-pricing" class="crystal-card admin-pane">
-        <div class="section-kicker"><span>🎛️ LIVE STOREFRONT CONTROLS</span></div>
-        <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Edit Base Price, 18% GST, Shipping & Stock</h3>
+        <div class="section-kicker"><span>🎛️ LIVE STOREFRONT & PRICING CONTROLS</span></div>
+        <h3 style="font-size:18px;font-weight:800;margin-bottom:12px;">Edit Product Price, ₹200 Renewal Fee, 18% GST & Stock</h3>
 
         <form id="settings-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:11px;">
           <div class="field-group">
-            <label class="field-label" for="set-price">Base Unit Price (₹)</label>
+            <label class="field-label" for="set-price">Product Base Price (₹)</label>
             <input class="crystal-input mono" id="set-price" type="number" min="1" max="100000" value="900" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-renew-price">6M Warranty Renewal Fee (₹)</label>
+            <input class="crystal-input mono" id="set-renew-price" type="number" min="50" max="10000" value="200" required />
           </div>
           <div class="field-group">
             <label class="field-label" for="set-gst">GST Percentage (%)</label>
@@ -463,7 +697,11 @@
             <input class="crystal-input mono" id="set-ship" type="number" min="0" max="5000" value="0" required />
           </div>
           <div class="field-group">
-            <label class="field-label" for="set-stock">Stock Availability</label>
+            <label class="field-label" for="set-stock-count">Live Stock Count (Units)</label>
+            <input class="crystal-input mono" id="set-stock-count" type="number" min="0" max="100000" value="120" required />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="set-stock">Stock Status</label>
             <select class="crystal-select" id="set-stock">
               <option value="IN_STOCK">In Stock (Active)</option>
               <option value="LIMITED_STOCK">Limited Batch Stock</option>
@@ -474,17 +712,21 @@
             <label class="field-label" for="set-gstin">Company GSTIN</label>
             <input class="crystal-input mono" id="set-gstin" type="text" maxlength="20" placeholder="10AABCA0000A1Z5" />
           </div>
+          <div class="field-group">
+            <label class="field-label" for="set-comp-addr">Company Address (On Invoice)</label>
+            <input class="crystal-input" id="set-comp-addr" type="text" maxlength="140" placeholder="Patna, Bihar, India" />
+          </div>
           <div class="field-group" style="grid-column:1/-1;">
             <label class="field-label" for="set-announce">Top Announcement Strip Text</label>
             <input class="crystal-input" id="set-announce" type="text" maxlength="200" />
           </div>
           <div style="grid-column:1/-1;">
-            <button type="submit" class="btn-cinematic">Update Live Store Settings →</button>
+            <button type="submit" class="btn-cinematic">Update Live Store & Invoice Settings →</button>
           </div>
         </form>
       </section>
 
-      <!-- TAB 6: SINGLE-USE COUPONS & TWO-WAY PUSH ALERTS -->
+      <!-- PANE 12: SINGLE-USE COUPONS & TWO-WAY PUSH ALERTS -->
       <section id="pane-coupons" class="crystal-card admin-pane">
         <div class="section-kicker"><span>🎟️ ATOMIC PROMO CODES & PUSH</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:10px;">Create Promo / Referral Coupon Code</h3>
@@ -511,52 +753,124 @@
 
         <h4 style="font-size:16px;font-weight:800;margin-bottom:6px;">🔔 Two-Way Push Notification Status</h4>
         <p style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">
-          Enable browser push alerts on this Admin device to receive instant alerts whenever a customer places an order or submits a warranty check.
+          Enable browser push alerts on this Admin device to receive instant alerts whenever a customer places an order or submits a ₹200 warranty renewal.
         </p>
         <button type="button" id="btn-enable-admin-push" class="btn-secondary-crystal">
           🔔 Enable Admin Device Push Alerts
         </button>
       </section>
 
-      <!-- TAB 7: FIREBASE INTRUSION & SECURITY AUDIT LOGS -->
+      <!-- PANE 13: FIREBASE INTRUSION & SECURITY AUDIT LOGS -->
       <section id="pane-security" class="crystal-card admin-pane">
         <div class="section-kicker"><span>🛡️ FIREBASE FIRESTORE INTRUSION MONITOR</span></div>
         <h3 style="font-size:18px;font-weight:800;margin-bottom:4px;">Live Login & Blocked Attack History</h3>
         <p style="font-size:12.5px;color:var(--text-secondary);margin-bottom:10px;">
-          Har login aur 5-attempt / 15-minute lockout directly Firebase Firestore me locked aur logged rehta hai.
+          Every admin login and 5-attempt / 15-minute lockout is permanently recorded in Firebase Firestore.
         </p>
         <div id="admin-security-logs-list"></div>
       </section>
     </div>
   </main>
 
-  <!-- Public 4-Tab Bottom Navigation (Admin Panel Hidden from Public UI) -->
-  <nav class="bottom-nav no-print" aria-label="Main Navigation">
-    <div class="bottom-nav-inner" style="grid-template-columns: repeat(4, 1fr);">
-      <a href="/" class="nav-item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        <span>Store</span>
-      </a>
-      <a href="/warranty" class="nav-item">
+  <!-- ADMIN 5-SLOT BOTTOM NAVIGATION BAR (WITH "MORE" AT FAR RIGHT — ZERO HORIZONTAL SCROLL) -->
+  <nav id="admin-bottom-nav" class="bottom-nav no-print" style="display:none;" aria-label="Admin Navigation">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-item active" data-open-pane="pane-overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Overview</span>
+      </button>
+      <button type="button" class="nav-item" data-open-pane="pane-invoice">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>Invoices</span>
+      </button>
+      <button type="button" class="nav-item" data-open-pane="pane-orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        <span>Orders</span>
+      </button>
+      <button type="button" class="nav-item" data-open-pane="pane-vault">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        <span>Warranty</span>
-      </a>
-      <a href="/tools" class="nav-item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="12" y2="14"/></svg>
-        <span>Tools</span>
-      </a>
-      <a href="/apps" class="nav-item">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-        <span>Our Apps</span>
-      </a>
+        <span>Vault</span>
+      </button>
+      <button type="button" id="btn-admin-more-drawer" class="nav-item" aria-label="More Admin Tools">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="12" r="1.6"/></svg>
+        <span>More</span>
+      </button>
     </div>
   </nav>
+
+  <!-- ADMIN "MORE" FEATURE DRAWER SHEET (FITS 100% INSIDE MOBILE, LAPTOP & DESKTOP) -->
+  <div id="admin-more-backdrop" class="more-drawer-backdrop no-print">
+    <div class="more-drawer-sheet" role="dialog" aria-modal="true" aria-label="Admin More Modules">
+      <div class="more-drawer-header">
+        <div>
+          <div style="font-size:10.5px;font-weight:800;color:var(--brand-cobalt);letter-spacing:0.6px;">MASTER ADMIN HQ</div>
+          <div style="font-size:17px;font-weight:800;color:var(--text-primary);">All Business Modules</div>
+        </div>
+        <button type="button" id="btn-close-admin-more" class="icon-chip-btn" style="padding:7px 12px;">✕ Close</button>
+      </div>
+
+      <div class="more-grid">
+        <button type="button" class="more-tile" data-open-pane="pane-renewals">
+          <div class="more-tile-icon" style="background:#FEF3C7;color:#B45309;">🔄</div>
+          <div class="more-tile-title">₹200 Renewals</div>
+          <div class="more-tile-sub">6M extended plans & offline cash renewal</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-crm">
+          <div class="more-tile-icon">👥</div>
+          <div class="more-tile-title">Customer CRM</div>
+          <div class="more-tile-sub">All buyers list & 1-click WhatsApp</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-inventory">
+          <div class="more-tile-icon">🏭</div>
+          <div class="more-tile-title">Stock & Batches</div>
+          <div class="more-tile-sub">PCB lots, relay & ready units count</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-expenses">
+          <div class="more-tile-icon" style="background:#DCFCE7;color:#15803D;">💸</div>
+          <div class="more-tile-title">Expense & Profit</div>
+          <div class="more-tile-sub">Record costs & calculate Net Profit</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-partners">
+          <div class="more-tile-icon">🤝</div>
+          <div class="more-tile-title">Mistri & Dealers</div>
+          <div class="more-tile-sub">Electrician referral & commission khata</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-apps">
+          <div class="more-tile-icon">🚀</div>
+          <div class="more-tile-title">Our Apps Links</div>
+          <div class="more-tile-sub">Publish websites & SaaS links</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-pricing">
+          <div class="more-tile-icon">💰</div>
+          <div class="more-tile-title">Price & ₹200 Fee</div>
+          <div class="more-tile-sub">Product price, renewal fee, GST & GSTIN</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-coupons">
+          <div class="more-tile-icon">🎟️</div>
+          <div class="more-tile-title">Coupons & Push</div>
+          <div class="more-tile-sub">Create promo codes & alert settings</div>
+        </button>
+        <button type="button" class="more-tile" data-open-pane="pane-security">
+          <div class="more-tile-icon" style="background:#FEE2E2;color:#B91C1C;">🚨</div>
+          <div class="more-tile-title">Security Logs</div>
+          <div class="more-tile-sub">Firebase intrusion & login audit trail</div>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <script src="/assets/js/secure-client.js"></script>
   <script>
     (() => {
-      const { escapeHTML, apiRequest, getServerNowMs } = window.RoyalTankCore;
-      const SESSION_KEY = 'rt_edge_admin_token_v5';
+      const {
+        escapeHTML,
+        apiRequest,
+        getServerNowMs,
+        openWhatsAppSupport,
+        buildColourfulInvoiceHTML,
+      } = window.RoyalTankCore;
+
+      const SESSION_KEY = 'rt_edge_admin_token_v6';
       let sessionToken = '';
       try {
         sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
@@ -565,7 +879,22 @@
       let currentChallengeToken = '';
       let challengeRequestSeq = 0;
       let lockoutCountdownTimer = null;
-      let cachedDashboard = { settings: {}, orders: [], warranties: [], apps: [], coupons: [], auditLogs: [] };
+      let activePaneId = 'pane-overview';
+      let paneNavStack = ['pane-overview'];
+      let isAdminUnlocked = false;
+
+      let cachedDashboard = {
+        settings: {},
+        orders: [],
+        warranties: [],
+        renewals: [],
+        apps: [],
+        coupons: [],
+        inventory: [],
+        expenses: [],
+        partners: [],
+        auditLogs: [],
+      };
 
       function showToast(msg) {
         const el = document.getElementById('rt-toast');
@@ -636,7 +965,6 @@
 
         try {
           const res = await apiRequest('admin-challenge');
-          // Ignore stale slow-network responses so question never flips while typing
           if (seq !== challengeRequestSeq) return;
 
           currentChallengeToken = res.challengeToken || '';
@@ -647,13 +975,13 @@
             healthStrip.style.background = '#ECFDF5';
             healthStrip.style.borderColor = '#6EE7B7';
             healthStrip.style.color = '#065F46';
-            healthText.textContent = `✔ Firebase Firestore Connected (${res.projectId || 'Active'})`;
+            healthText.textContent = `✔ Firebase Firestore Connected (${res.projectId || 'agni-volt'})`;
           } else {
             healthStrip.style.background = '#FEF2F2';
             healthStrip.style.borderColor = '#FCA5A5';
             healthStrip.style.color = '#991B1B';
             healthText.textContent = `⚠️ ${res.firestoreError || 'Firestore Disconnected'}`;
-            showAuthError(`${res.firestoreError} — Firebase Console me Firestore Database enable karein.`);
+            showAuthError(`${res.firestoreError}`);
           }
 
           if (res.locked && res.retryAfterSec > 0) {
@@ -661,7 +989,7 @@
           }
         } catch (err) {
           if (seq !== challengeRequestSeq) return;
-          qBox.textContent = 'Tap ↻ Naya Sawal to load quiz';
+          qBox.textContent = 'Tap ↻ Naya Sawal';
           healthStrip.style.background = '#FEF2F2';
           healthStrip.style.borderColor = '#FCA5A5';
           healthStrip.style.color = '#991B1B';
@@ -700,24 +1028,149 @@
         }
       });
 
+      // =====================================================================
+      // ADMIN INTERNAL PANE SWITCHER + BACK-BUTTON HISTORY LOCK
+      // =====================================================================
+      const adminMoreBackdrop = document.getElementById('admin-more-backdrop');
+
+      function closeAdminMoreDrawer() {
+        adminMoreBackdrop.classList.remove('open');
+      }
+
+      function switchAdminPane(paneId, pushHistory = true) {
+        const targetEl = document.getElementById(paneId);
+        if (!targetEl) return;
+
+        closeAdminMoreDrawer();
+        document.querySelectorAll('.admin-pane').forEach((p) => p.classList.remove('active'));
+        targetEl.classList.add('active');
+        activePaneId = paneId;
+
+        // Highlight active bottom nav item & desktop pill
+        const primaryBottomPanes = ['pane-overview', 'pane-invoice', 'pane-orders', 'pane-vault'];
+        document.querySelectorAll('#admin-bottom-nav [data-open-pane]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-open-pane') === paneId);
+        });
+        const moreNavBtn = document.getElementById('btn-admin-more-drawer');
+        if (moreNavBtn) {
+          moreNavBtn.classList.toggle('active', !primaryBottomPanes.includes(paneId));
+        }
+        document.querySelectorAll('.admin-desktop-bar [data-open-pane]').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-open-pane') === paneId);
+        });
+
+        if (pushHistory && isAdminUnlocked) {
+          if (paneNavStack[paneNavStack.length - 1] !== paneId) {
+            paneNavStack.push(paneId);
+          }
+          try {
+            window.history.pushState({ adminPane: paneId }, '', `#${paneId}`);
+          } catch (_) {}
+        }
+
+        const backBtn = document.getElementById('btn-admin-back-pane');
+        if (backBtn) {
+          backBtn.style.display = paneNavStack.length > 1 || paneId !== 'pane-overview' ? 'inline-flex' : 'none';
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      document.querySelectorAll('[data-open-pane]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchAdminPane(btn.getAttribute('data-open-pane'), true);
+        });
+      });
+
+      document.getElementById('btn-admin-more-drawer').addEventListener('click', () => {
+        adminMoreBackdrop.classList.add('open');
+        try {
+          window.history.pushState({ adminMoreOpen: true }, '', `#more`);
+        } catch (_) {}
+      });
+
+      document.getElementById('btn-close-admin-more').addEventListener('click', closeAdminMoreDrawer);
+      adminMoreBackdrop.addEventListener('click', (e) => {
+        if (e.target === adminMoreBackdrop) closeAdminMoreDrawer();
+      });
+
+      document.getElementById('btn-header-home-pane').addEventListener('click', () => {
+        if (isAdminUnlocked) switchAdminPane('pane-overview', true);
+      });
+
+      document.getElementById('btn-admin-back-pane').addEventListener('click', () => {
+        if (adminMoreBackdrop.classList.contains('open')) {
+          closeAdminMoreDrawer();
+          return;
+        }
+        if (paneNavStack.length > 1) {
+          paneNavStack.pop();
+          const prev = paneNavStack[paneNavStack.length - 1] || 'pane-overview';
+          switchAdminPane(prev, false);
+        } else {
+          switchAdminPane('pane-overview', false);
+        }
+      });
+
+      // Trap Phone Back Button Inside Admin Panel So It Stays Inside Admin Tabs
+      window.addEventListener('popstate', () => {
+        if (!isAdminUnlocked) return;
+        if (adminMoreBackdrop.classList.contains('open')) {
+          closeAdminMoreDrawer();
+          try {
+            window.history.pushState({ adminPane: activePaneId }, '', `#${activePaneId}`);
+          } catch (_) {}
+          return;
+        }
+        if (paneNavStack.length > 1) {
+          paneNavStack.pop();
+          const prevPane = paneNavStack[paneNavStack.length - 1] || 'pane-overview';
+          switchAdminPane(prevPane, false);
+          try {
+            window.history.pushState({ adminPane: prevPane }, '', `#${prevPane}`);
+          } catch (_) {}
+        } else if (activePaneId !== 'pane-overview') {
+          switchAdminPane('pane-overview', false);
+          try {
+            window.history.pushState({ adminPane: 'pane-overview' }, '', '#pane-overview');
+          } catch (_) {}
+        } else {
+          // Keep user inside Admin Overview unless they manually change URL or tap Sign Out
+          try {
+            window.history.pushState({ adminPane: 'pane-overview' }, '', '#pane-overview');
+          } catch (_) {}
+          showToast('You are inside Master Admin HQ. Tap "Sign Out" or "Store ↗" to exit.');
+        }
+      });
+
       function openWorkspaceUI() {
+        isAdminUnlocked = true;
         document.getElementById('admin-login-gate').style.display = 'none';
         document.getElementById('admin-workspace').style.display = 'flex';
+        document.getElementById('admin-bottom-nav').style.display = 'block';
         document.getElementById('btn-admin-logout').style.display = 'inline-flex';
+        paneNavStack = ['pane-overview'];
+        try {
+          window.history.replaceState({ adminPane: 'pane-overview' }, '', '#pane-overview');
+          window.history.pushState({ adminPane: 'pane-overview' }, '', '#pane-overview');
+        } catch (_) {}
       }
 
       function lockWorkspaceUI() {
+        isAdminUnlocked = false;
         sessionToken = '';
         try {
           sessionStorage.removeItem(SESSION_KEY);
         } catch (_) {}
+        closeAdminMoreDrawer();
         document.getElementById('admin-login-gate').style.display = 'block';
         document.getElementById('admin-workspace').style.display = 'none';
+        document.getElementById('admin-bottom-nav').style.display = 'none';
         document.getElementById('btn-admin-logout').style.display = 'none';
+        document.getElementById('btn-admin-back-pane').style.display = 'none';
         loadMathChallenge();
       }
 
-      // Show / Hide Password Toggle
       document.getElementById('btn-toggle-pass').addEventListener('click', () => {
         const pInput = document.getElementById('adm-pass');
         const btn = document.getElementById('btn-toggle-pass');
@@ -730,7 +1183,6 @@
         }
       });
 
-      // Clear any browser wrong autofill on load
       window.addEventListener('load', () => {
         setTimeout(() => {
           if (!sessionToken) {
@@ -751,17 +1203,6 @@
         });
       }
 
-      // Admin Tab Switcher
-      document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.admin-tab-btn').forEach((b) => b.classList.remove('active'));
-          document.querySelectorAll('.admin-pane').forEach((p) => p.classList.remove('active'));
-          btn.classList.add('active');
-          document.getElementById(btn.getAttribute('data-pane')).classList.add('active');
-        });
-      });
-
-      // Auto-restore active session on reload OR load fresh Math Security Quiz
       if (sessionToken) {
         loadAdminDashboard()
           .then(() => openWorkspaceUI())
@@ -770,7 +1211,7 @@
         loadMathChallenge();
       }
 
-      // Edge Admin Login Submit (Simple Single+Single Math Quiz + 12-Char Strong Password)
+      // Login Form Submit
       document.getElementById('admin-edge-login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         showAuthError('');
@@ -784,13 +1225,11 @@
           loadMathChallenge();
           return;
         }
-
         if (password.length < 12) {
           showAuthError('Password kam se kam 12 characters ka hona chahiye!');
           return;
         }
 
-        // Cancel any pending background quiz refresh so it cannot interfere
         challengeRequestSeq += 1;
         btn.disabled = true;
         btn.textContent = 'Verifying Quiz & Password...';
@@ -835,7 +1274,7 @@
 
           await loadAdminDashboard();
           openWorkspaceUI();
-          showToast('✔ Security Verified! Admin HQ Unlocked.');
+          showToast('✔ Master Admin HQ Unlocked!');
         } catch (err) {
           showAuthError(err.message || 'Server error during login.');
           loadMathChallenge();
@@ -869,35 +1308,83 @@
         }
       });
 
+      function bindOfflineRenewButtons(scopeEl) {
+        scopeEl.querySelectorAll('[data-admin-offline-renew]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const serialNo = btn.getAttribute('data-admin-offline-renew');
+            if (!serialNo) return;
+            btn.disabled = true;
+            try {
+              await adminApi('renew-warranty-offline', {
+                method: 'POST',
+                body: JSON.stringify({ serialNo, paymentNote: 'ADMIN_OFFLINE_200' }),
+              });
+              await loadAdminDashboard();
+              showToast(`✔ ${serialNo} extended by +6 Months (₹200)!`);
+            } catch (err) {
+              showToast(err.message);
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
       function renderDashboardUI() {
-        const { settings, orders, warranties, apps } = cachedDashboard;
+        const {
+          settings,
+          orders,
+          warranties,
+          renewals,
+          apps,
+          expenses,
+          partners,
+        } = cachedDashboard;
         const nowMs = getServerNowMs();
 
-        const totalRev = orders.reduce((acc, o) => acc + Number(o.grandTotal || 0), 0);
+        const orderRev = orders.reduce((acc, o) => acc + Number(o.grandTotal || 0), 0);
+        const renewalRev = renewals.reduce((acc, r) => acc + Number(r.amountPaid || 0), 0);
+        const grossRev = orderRev + renewalRev;
         const totalGst = orders.reduce((acc, o) => acc + Number(o.gstAmount || 0), 0);
+        const totalExp = expenses.reduce((acc, ex) => acc + Number(ex.amount || 0), 0);
+        const paidComm = partners.reduce((acc, p) => acc + Number(p.commissionPaid || 0), 0);
+        const netProfit = grossRev - totalExp - paidComm;
+
         const activeW = warranties.filter((w) => Number(w.expiryAtMs) > nowMs).length;
         const expiredW = warranties.length - activeW;
 
-        document.getElementById('kpi-revenue').textContent = `₹${totalRev.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-revenue').textContent = `₹${grossRev.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-net-profit').textContent = `₹${netProfit.toLocaleString('en-IN')}`;
         document.getElementById('kpi-gst').textContent = `₹${totalGst.toLocaleString('en-IN')}`;
+        document.getElementById('kpi-renewal-rev').textContent = `₹${renewalRev.toLocaleString('en-IN')}`;
         document.getElementById('kpi-active-w').textContent = activeW;
         document.getElementById('kpi-expired-w').textContent = expiredW;
+        document.getElementById('kpi-stock').textContent = Number(settings.stockCount ?? 120);
         document.getElementById('kpi-apps').textContent = apps.length;
 
         document.getElementById('set-price').value = settings.basePrice ?? 900;
+        document.getElementById('set-renew-price').value = settings.renewalPrice ?? 200;
         document.getElementById('set-gst').value = settings.gstPercent ?? 18;
         document.getElementById('set-ship').value = settings.shippingCharge ?? 0;
+        document.getElementById('set-stock-count').value = settings.stockCount ?? 120;
         document.getElementById('set-stock').value = settings.stockStatus || 'IN_STOCK';
         document.getElementById('set-gstin').value = settings.gstin || '';
+        document.getElementById('set-comp-addr').value = settings.companyAddress || 'Patna, Bihar, India';
         document.getElementById('set-announce').value = settings.announcement || '';
 
         renderWarrantiesList();
         renderOrdersList();
+        renderRenewalsList();
+        renderCrmList();
+        renderInventoryList();
+        renderExpensesList();
+        renderPartnersList();
         renderAdminAppsList();
         renderCouponsList();
         renderSecurityLogsList();
       }
 
+      // 1. Lifetime Saved Invoices & Warranty Vault
       function renderWarrantiesList() {
         const query = (document.getElementById('vault-search').value || '').trim().toLowerCase();
         const filter = document.getElementById('vault-filter').value;
@@ -920,37 +1407,66 @@
 
         const container = document.getElementById('admin-warranty-list');
         if (!filtered.length) {
-          container.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);margin-top:12px;">No matching warranty records found.</div>`;
+          container.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);margin-top:12px;">No matching saved invoices or warranties found.</div>`;
           return;
         }
 
         container.innerHTML = filtered.map((w) => {
           const isActive = Number(w.expiryAtMs) > nowMs;
+          const daysLeft = Math.max(0, Math.ceil((Number(w.expiryAtMs) - nowMs) / 86400000));
           const startStr = new Date(Number(w.createdAtMs)).toLocaleDateString('en-IN');
           const expStr = new Date(Number(w.expiryAtMs)).toLocaleDateString('en-IN');
-          const qrLink = `${window.location.origin}/warranty?serial=${encodeURIComponent(w.serialNo)}&sig=${encodeURIComponent(w.qrSignature || '')}`;
 
           return `
             <div class="data-row-card">
               <div>
-                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
-                  <span class="mono" style="font-weight:800;font-size:13.5px;color:var(--brand-cobalt);">${escapeHTML(w.serialNo)}</span>
-                  <span class="pill-tag ${isActive ? 'pill-green' : 'pill-red'}">${isActive ? 'ACTIVE (6M)' : 'EXPIRED (ARCHIVED)'}</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span class="mono" style="font-weight:800;font-size:13px;color:var(--brand-cobalt);">${escapeHTML(w.serialNo)}</span>
+                  <span class="pill-tag ${isActive ? 'pill-green' : 'pill-red'}">${isActive ? `ACTIVE (${daysLeft}d left)` : 'EXPIRED'}</span>
                   <span class="pill-tag pill-blue">${escapeHTML(w.sourceChannel || 'STORE')}</span>
+                  ${Number(w.renewalCount || 0) > 0 ? `<span class="pill-tag pill-amber">${Number(w.renewalCount)}× Renewed</span>` : ''}
                 </div>
                 <div style="font-size:13px;font-weight:700;margin-top:4px;">
                   ${escapeHTML(w.customerName)} (XXXXXX${escapeHTML(w.phoneLast4 || '****')}) • Qty: ${escapeHTML(String(w.quantity || 1))} • ₹${Number(w.grandTotal || 0).toLocaleString('en-IN')}
                 </div>
                 <div style="font-size:11px;color:var(--text-muted);">
-                  Invoice: ${escapeHTML(w.invoiceId)} • Start: ${escapeHTML(startStr)} → Expiry: ${escapeHTML(expStr)}
+                  Invoice: <strong class="mono">${escapeHTML(w.invoiceId)}</strong> • Start: ${escapeHTML(startStr)} → Expiry: ${escapeHTML(expStr)}
                 </div>
               </div>
-              <div style="display:flex;gap:7px;">
-                <a href="${escapeHTML(qrLink)}" target="_blank" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;">Open Bill & QR ↗</a>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;" data-view-vault-bill="${escapeHTML(w.serialNo)}">
+                  🧾 View Colourful Bill
+                </button>
+                <button type="button" class="btn-cinematic btn-amber-gold" style="padding:7px 11px;font-size:11.5px;" data-admin-offline-renew="${escapeHTML(w.serialNo)}">
+                  +6M (₹${Number(cachedDashboard.settings?.renewalPrice || 200)})
+                </button>
               </div>
             </div>
           `;
         }).join('');
+
+        container.querySelectorAll('[data-view-vault-bill]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const serial = btn.getAttribute('data-view-vault-bill');
+            const target = (cachedDashboard.warranties || []).find((x) => x.serialNo === serial);
+            if (!target) return;
+            const preview = document.getElementById('vault-bill-preview');
+            preview.style.display = 'block';
+            preview.innerHTML = buildColourfulInvoiceHTML(
+              {
+                ...target,
+                gstin: cachedDashboard.settings?.gstin,
+                companyName: cachedDashboard.settings?.companyName,
+                companyAddress: cachedDashboard.settings?.companyAddress,
+              },
+              { showAdminControls: true }
+            );
+            bindOfflineRenewButtons(preview);
+            preview.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+        });
+
+        bindOfflineRenewButtons(container);
       }
 
       document.getElementById('vault-search').addEventListener('input', renderWarrantiesList);
@@ -972,13 +1488,47 @@
               <div style="font-size:10px;font-weight:800;color:#0284C7;">ROYAL TANK • 6M WARRANTY</div>
               <img src="${qrImg}" alt="QR" width="96" height="96" style="margin:6px auto;display:block;" />
               <div class="mono" style="font-size:10px;font-weight:800;">${escapeHTML(w.serialNo)}</div>
-              <div style="font-size:9px;color:#475569;">Scan to View Bill & Status</div>
+              <div style="font-size:9px;color:#475569;">Scan to Check Warranty</div>
             </div>
           `;
         }).join('');
         setTimeout(() => window.print(), 350);
       });
 
+      // 2. Manual Colourful Invoice Generator
+      document.getElementById('manual-invoice-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-create-manual-inv');
+        btn.disabled = true;
+        try {
+          const res = await adminApi('create-manual-invoice', {
+            method: 'POST',
+            body: JSON.stringify({
+              customerName: document.getElementById('m-name').value.trim(),
+              phone: document.getElementById('m-phone').value.trim(),
+              quantity: Number(document.getElementById('m-qty').value || 1),
+              channel: document.getElementById('m-channel').value,
+              pincode: document.getElementById('m-pincode').value.trim() || '800001',
+              address: document.getElementById('m-address').value.trim() || 'Patna, Bihar',
+            }),
+          });
+
+          const box = document.getElementById('admin-generated-invoice');
+          box.style.display = 'block';
+          box.innerHTML = buildColourfulInvoiceHTML(res.invoice, { showAdminControls: true });
+          bindOfflineRenewButtons(box);
+
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Colourful Invoice & 6-Month Timer Started Immediately!');
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // 3. Orders & Courier Tracking Manager
       function renderOrdersList() {
         const list = (cachedDashboard.orders || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
         const el = document.getElementById('admin-orders-list');
@@ -988,34 +1538,39 @@
         }
 
         el.innerHTML = list.map((o) => `
-          <div class="data-row-card">
-            <div style="max-width:460px;">
-              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(o.invoiceId)}</span>
-                <span class="pill-tag ${o.paymentStatus === 'PAID_VERIFIED' ? 'pill-green' : 'pill-amber'}">${escapeHTML(o.paymentStatus || 'PENDING')}</span>
-                <span class="pill-tag pill-blue">${escapeHTML(o.orderStatus || 'ORDER_PLACED')}</span>
-                ${o.utrNumber ? `<span class="pill-tag pill-green mono">UTR: ${escapeHTML(o.utrNumber)}</span>` : ''}
-              </div>
-              <div style="font-size:13px;font-weight:700;margin-top:4px;">
-                ${escapeHTML(o.customerName)} • ${escapeHTML(o.phone || ('XXXXXX' + o.phoneLast4))} • Qty ${escapeHTML(String(o.quantity))} = ₹${Number(o.grandTotal).toLocaleString('en-IN')}
-              </div>
-              <div style="font-size:11.5px;color:var(--text-secondary);">
-                ${escapeHTML(o.address || '')} ${escapeHTML(o.pincode || '')}
+          <div class="data-row-card" style="flex-direction:column;align-items:stretch;">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(o.invoiceId)}</span>
+                  <span class="pill-tag ${o.paymentStatus === 'PAID_VERIFIED' ? 'pill-green' : 'pill-amber'}">${escapeHTML(o.paymentStatus || 'PENDING')}</span>
+                  <span class="pill-tag pill-blue">${escapeHTML(o.orderStatus || 'ORDER_PLACED')}</span>
+                  ${o.utrNumber ? `<span class="pill-tag pill-green mono">UTR: ${escapeHTML(o.utrNumber)}</span>` : ''}
+                </div>
+                <div style="font-size:13px;font-weight:700;margin-top:4px;">
+                  ${escapeHTML(o.customerName)} • ${escapeHTML(o.phone || ('XXXXXX' + o.phoneLast4))} • Qty ${escapeHTML(String(o.quantity))} = ₹${Number(o.grandTotal).toLocaleString('en-IN')}
+                </div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">
+                  ${escapeHTML(o.address || '')} ${escapeHTML(o.pincode || '')} • Serial: <strong class="mono">${escapeHTML(o.serialNo || '')}</strong>
+                </div>
               </div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-              <select class="crystal-select" style="padding:7px 10px;font-size:12px;width:auto;" data-order-status="${escapeHTML(o.invoiceId)}">
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px;margin-top:6px;">
+              <select class="crystal-select" style="padding:8px 10px;font-size:12px;" data-order-status="${escapeHTML(o.invoiceId)}">
                 ${['ORDER_PLACED', 'PACKED', 'SHIPPED', 'DELIVERED', 'CANCELLED'].map((st) =>
                   `<option value="${st}" ${o.orderStatus === st ? 'selected' : ''}>${st}</option>`
                 ).join('')}
               </select>
-              <select class="crystal-select" style="padding:7px 10px;font-size:12px;width:auto;" data-pay-status="${escapeHTML(o.invoiceId)}">
+              <select class="crystal-select" style="padding:8px 10px;font-size:12px;" data-pay-status="${escapeHTML(o.invoiceId)}">
                 ${['PENDING_VERIFICATION', 'UTR_SUBMITTED_VERIFYING', 'PAID_VERIFIED', 'REFUNDED'].map((ps) =>
                   `<option value="${ps}" ${o.paymentStatus === ps ? 'selected' : ''}>${ps}</option>`
                 ).join('')}
               </select>
-              <button type="button" class="btn-cinematic" style="padding:7px 12px;font-size:11.5px;" data-save-order="${escapeHTML(o.invoiceId)}">
-                Save
+              <input class="crystal-input" style="padding:8px 10px;font-size:12px;" placeholder="Courier (Delhivery/DTDC)" value="${escapeHTML(o.courierName || '')}" data-courier="${escapeHTML(o.invoiceId)}" />
+              <input class="crystal-input mono" style="padding:8px 10px;font-size:12px;" placeholder="Tracking ID / AWB" value="${escapeHTML(o.trackingId || '')}" data-tracking="${escapeHTML(o.invoiceId)}" />
+              <button type="button" class="btn-cinematic" style="padding:8px 12px;font-size:12px;" data-save-order="${escapeHTML(o.invoiceId)}">
+                ✔ Save Update
               </button>
             </div>
           </div>
@@ -1026,14 +1581,16 @@
             const invId = btn.getAttribute('data-save-order');
             const orderStatus = el.querySelector(`[data-order-status="${invId}"]`).value;
             const paymentStatus = el.querySelector(`[data-pay-status="${invId}"]`).value;
+            const courierName = el.querySelector(`[data-courier="${invId}"]`).value.trim();
+            const trackingId = el.querySelector(`[data-tracking="${invId}"]`).value.trim();
             btn.disabled = true;
             try {
               await adminApi('update-order', {
                 method: 'POST',
-                body: JSON.stringify({ invoiceId: invId, orderStatus, paymentStatus }),
+                body: JSON.stringify({ invoiceId: invId, orderStatus, paymentStatus, courierName, trackingId }),
               });
               await loadAdminDashboard();
-              showToast('✔ Order status updated.');
+              showToast('✔ Order & courier tracking updated.');
             } catch (err) {
               showToast(err.message);
             } finally {
@@ -1043,11 +1600,273 @@
         });
       }
 
+      // 4. ₹200 / 6-Month Renewals Ledger & Offline Renewal Form
+      function renderRenewalsList() {
+        const list = (cachedDashboard.renewals || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        const el = document.getElementById('admin-renewals-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">No ₹200 warranty renewals recorded yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((r) => `
+          <div class="data-row-card">
+            <div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="mono" style="font-weight:800;color:#B45309;">${escapeHTML(r.renewalInvoiceId)}</span>
+                <span class="pill-tag pill-green mono">+₹${Number(r.amountPaid || 200)}</span>
+                <span class="pill-tag pill-blue mono">Serial: ${escapeHTML(r.serialNo)}</span>
+              </div>
+              <div style="font-size:13px;font-weight:700;margin-top:3px;">
+                ${escapeHTML(r.customerName)} (XXXXXX${escapeHTML(r.phoneLast4)}) • UTR: <span class="mono">${escapeHTML(r.utrNumber)}</span>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);">
+                Chained Valid: ${escapeHTML(new Date(Number(r.chainStartMs)).toLocaleDateString('en-IN'))} → <strong>${escapeHTML(new Date(Number(r.newExpiryAtMs)).toLocaleDateString('en-IN'))}</strong>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('offline-renewal-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-off-rnw-submit');
+        btn.disabled = true;
+        try {
+          const serialNo = document.getElementById('off-rnw-serial').value.trim().toUpperCase();
+          const paymentNote = document.getElementById('off-rnw-note').value.trim() || 'OFFLINE_CASH_200';
+          await adminApi('renew-warranty-offline', {
+            method: 'POST',
+            body: JSON.stringify({ serialNo, paymentNote }),
+          });
+          document.getElementById('off-rnw-serial').value = '';
+          await loadAdminDashboard();
+          showToast(`✔ Warranty for ${serialNo} extended by +6 Months!`);
+        } catch (err) {
+          showToast(err.message);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // 5. Customer CRM Directory
+      function renderCrmList() {
+        const warranties = cachedDashboard.warranties || [];
+        const el = document.getElementById('admin-crm-list');
+        if (!warranties.length) {
+          el.innerHTML = `<div style="font-size:12.5px;color:var(--text-muted);">No customers found yet.</div>`;
+          return;
+        }
+        const nowMs = getServerNowMs();
+        el.innerHTML = warranties
+          .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0))
+          .map((w) => {
+            const isActive = Number(w.expiryAtMs) > nowMs;
+            const daysLeft = Math.max(0, Math.ceil((Number(w.expiryAtMs) - nowMs) / 86400000));
+            return `
+              <div class="data-row-card">
+                <div>
+                  <div style="font-size:14px;font-weight:800;">${escapeHTML(w.customerName)} <span class="mono" style="font-size:12px;color:var(--text-secondary);">(XXXXXX${escapeHTML(w.phoneLast4)})</span></div>
+                  <div style="font-size:11.5px;color:var(--text-secondary);">
+                    ${escapeHTML(w.address || 'Verified Customer')} • Serial: <strong class="mono">${escapeHTML(w.serialNo)}</strong> • ${isActive ? `${daysLeft} days left` : 'Expired'}
+                  </div>
+                </div>
+                <button type="button" class="btn-secondary-crystal" style="padding:7px 12px;font-size:11.5px;" data-crm-wa="${escapeHTML(w.serialNo)}">
+                  💬 WhatsApp Reminder
+                </button>
+              </div>
+            `;
+          })
+          .join('');
+
+        el.querySelectorAll('[data-crm-wa]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const w = warranties.find((x) => x.serialNo === btn.getAttribute('data-crm-wa'));
+            if (!w) return;
+            openWhatsAppSupport(
+              `Hello ${w.customerName}, your Royal Tank Water Stopper (Serial: ${w.serialNo}) warranty status is available at ${window.location.origin}/warranty`
+            );
+          });
+        });
+      }
+
+      // 6. Stock & Batch Inventory Tracker
+      function renderInventoryList() {
+        const list = cachedDashboard.inventory || [];
+        const el = document.getElementById('admin-inventory-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No inventory batches added yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((item) => `
+          <div class="data-row-card">
+            <div>
+              <div style="font-weight:800;font-size:14px;">${escapeHTML(item.itemName)} <span class="pill-tag pill-blue mono">${escapeHTML(item.batchCode)}</span></div>
+              <div style="font-size:12px;color:var(--text-secondary);">
+                Available: <strong>${Number(item.unitsAvailable)} units</strong> • Cost/Unit: <strong class="mono">₹${Number(item.unitCost)}</strong> • ${escapeHTML(item.notes || '')}
+              </div>
+            </div>
+            <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;color:#B91C1C;" data-del-inv="${escapeHTML(item.id)}">
+              Delete
+            </button>
+          </div>
+        `).join('');
+
+        el.querySelectorAll('[data-del-inv]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await adminApi('save-inventory', {
+              method: 'POST',
+              body: JSON.stringify({ deleteId: btn.getAttribute('data-del-inv') }),
+            });
+            await loadAdminDashboard();
+            showToast('Inventory batch removed.');
+          });
+        });
+      }
+
+      document.getElementById('inventory-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('save-inventory', {
+            method: 'POST',
+            body: JSON.stringify({
+              itemName: document.getElementById('inv-item-name').value.trim(),
+              batchCode: document.getElementById('inv-batch-code').value.trim(),
+              unitsAvailable: Number(document.getElementById('inv-units').value || 0),
+              unitCost: Number(document.getElementById('inv-cost').value || 0),
+              notes: document.getElementById('inv-notes').value.trim(),
+            }),
+          });
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Inventory batch saved!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // 7. Business Expenses & Net Profit Khata
+      function renderExpensesList() {
+        const list = (cachedDashboard.expenses || []).sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        const el = document.getElementById('admin-expenses-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No expenses logged yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((ex) => `
+          <div class="data-row-card">
+            <div>
+              <div style="font-weight:800;font-size:13.5px;">${escapeHTML(ex.title)} <span class="pill-tag pill-amber">${escapeHTML(ex.category)}</span></div>
+              <div style="font-size:12px;color:var(--text-secondary);">
+                Amount: <strong class="mono" style="color:#B91C1C;">₹${Number(ex.amount).toLocaleString('en-IN')}</strong> • ${escapeHTML(new Date(Number(ex.createdAtMs || Date.now())).toLocaleDateString('en-IN'))} ${ex.note ? `(${escapeHTML(ex.note)})` : ''}
+              </div>
+            </div>
+            <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;color:#B91C1C;" data-del-exp="${escapeHTML(ex.id)}">
+              Delete
+            </button>
+          </div>
+        `).join('');
+
+        el.querySelectorAll('[data-del-exp]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await adminApi('save-expense', {
+              method: 'POST',
+              body: JSON.stringify({ deleteId: btn.getAttribute('data-del-exp') }),
+            });
+            await loadAdminDashboard();
+            showToast('Expense deleted.');
+          });
+        });
+      }
+
+      document.getElementById('expense-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('save-expense', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: document.getElementById('exp-title').value.trim(),
+              category: document.getElementById('exp-cat').value,
+              amount: Number(document.getElementById('exp-amt').value || 0),
+              note: document.getElementById('exp-note').value.trim(),
+            }),
+          });
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Expense recorded & Net Profit updated!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // 8. Mistri / Dealer Commission Ledger
+      function renderPartnersList() {
+        const list = cachedDashboard.partners || [];
+        const el = document.getElementById('admin-partners-list');
+        if (!list.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No mistri or dealer partners added yet.</div>`;
+          return;
+        }
+        el.innerHTML = list.map((p) => {
+          const due = Math.max(0, Number(p.commissionEarned || 0) - Number(p.commissionPaid || 0));
+          return `
+            <div class="data-row-card">
+              <div>
+                <div style="font-weight:800;font-size:14px;">${escapeHTML(p.name)} ${p.referralCode ? `<span class="pill-tag pill-blue mono">${escapeHTML(p.referralCode)}</span>` : ''}</div>
+                <div style="font-size:12px;color:var(--text-secondary);">
+                  ${escapeHTML(p.area || '')} ${p.phone ? `• ${escapeHTML(p.phone)}` : ''} • Installs: <strong>${Number(p.installationsCount || 0)}</strong>
+                </div>
+                <div style="font-size:11.5px;margin-top:2px;">
+                  Earned: <strong class="mono">₹${Number(p.commissionEarned || 0)}</strong> • Paid: <strong class="mono">₹${Number(p.commissionPaid || 0)}</strong> • Due: <strong class="mono" style="color:${due > 0 ? '#B45309' : '#15803D'};">₹${due}</strong>
+                </div>
+              </div>
+              <button type="button" class="btn-secondary-crystal" style="padding:7px 11px;font-size:11.5px;color:#B91C1C;" data-del-ptr="${escapeHTML(p.id)}">
+                Delete
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        el.querySelectorAll('[data-del-ptr]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await adminApi('save-partner', {
+              method: 'POST',
+              body: JSON.stringify({ deleteId: btn.getAttribute('data-del-ptr') }),
+            });
+            await loadAdminDashboard();
+            showToast('Partner removed.');
+          });
+        });
+      }
+
+      document.getElementById('partner-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminApi('save-partner', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: document.getElementById('ptr-name').value.trim(),
+              phone: document.getElementById('ptr-phone').value.trim(),
+              area: document.getElementById('ptr-area').value.trim(),
+              referralCode: document.getElementById('ptr-code').value.trim(),
+              installationsCount: Number(document.getElementById('ptr-installs').value || 0),
+              commissionEarned: Number(document.getElementById('ptr-earned').value || 0),
+              commissionPaid: Number(document.getElementById('ptr-paid').value || 0),
+            }),
+          });
+          e.target.reset();
+          await loadAdminDashboard();
+          showToast('✔ Mistri / Dealer record saved!');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+
+      // 9. Our Apps & Tools Links Manager
       function renderAdminAppsList() {
         const list = cachedDashboard.apps || [];
         const el = document.getElementById('admin-apps-list');
         if (!list.length) {
-          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No app links added yet. Use the form above to publish your apps/websites.</div>`;
+          el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);">No app links added yet.</div>`;
           return;
         }
         el.innerHTML = list.map((app) => `
@@ -1080,16 +1899,12 @@
 
         el.querySelectorAll('[data-del-app]').forEach((btn) => {
           btn.addEventListener('click', async () => {
-            try {
-              await adminApi('save-app-link', {
-                method: 'POST',
-                body: JSON.stringify({ deleteId: btn.getAttribute('data-del-app') }),
-              });
-              await loadAdminDashboard();
-              showToast('App link deleted.');
-            } catch (err) {
-              showToast(err.message);
-            }
+            await adminApi('save-app-link', {
+              method: 'POST',
+              body: JSON.stringify({ deleteId: btn.getAttribute('data-del-app') }),
+            });
+            await loadAdminDashboard();
+            showToast('App link deleted.');
           });
         });
       }
@@ -1125,78 +1940,7 @@
         }
       });
 
-      document.getElementById('manual-invoice-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const btn = document.getElementById('btn-create-manual-inv');
-        btn.disabled = true;
-        try {
-          const res = await adminApi('create-manual-invoice', {
-            method: 'POST',
-            body: JSON.stringify({
-              customerName: document.getElementById('m-name').value.trim(),
-              phone: document.getElementById('m-phone').value.trim(),
-              quantity: Number(document.getElementById('m-qty').value || 1),
-              channel: document.getElementById('m-channel').value,
-              address: document.getElementById('m-address').value.trim() || 'Patna, Bihar',
-            }),
-          });
-
-          const inv = res.invoice;
-          const startStr = new Date(inv.createdAtMs).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-          const expStr = new Date(inv.expiryAtMs).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-          const verifyUrl = `${window.location.origin}/warranty?serial=${encodeURIComponent(inv.serialNo)}&sig=${encodeURIComponent(inv.qrSignature)}`;
-          const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(verifyUrl)}`;
-
-          const box = document.getElementById('admin-generated-invoice');
-          box.style.display = 'block';
-          box.innerHTML = `
-            <div class="invoice-sheet">
-              <div class="invoice-banner">
-                <div>
-                  <div style="font-size:11px;font-weight:700;">TAX INVOICE & 6-MONTH WARRANTY CERTIFICATE</div>
-                  <div style="font-size:19px;font-weight:800;">AGNI VOLT ELECTRONIC</div>
-                  <div style="font-size:11px;">GSTIN: ${escapeHTML(inv.gstin || '')} • Invoice: ${escapeHTML(inv.invoiceId)}</div>
-                </div>
-                <div class="invoice-badge-pill">SERVER LOCKED • 6 MONTHS</div>
-              </div>
-              <div class="invoice-body">
-                <div class="invoice-grid-2">
-                  <div class="invoice-box">
-                    <strong>${escapeHTML(inv.customerName)}</strong><br/>
-                    Mobile: XXXXXX${escapeHTML(inv.phoneLast4)}<br/>
-                    Channel: ${escapeHTML(inv.sourceChannel)}<br/>
-                    Address: ${escapeHTML(inv.address)}
-                  </div>
-                  <div class="invoice-box" style="display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                      <div>Serial: <strong class="mono">${escapeHTML(inv.serialNo)}</strong></div>
-                      <div>Start: <strong>${escapeHTML(startStr)}</strong></div>
-                      <div>Expiry: <strong>${escapeHTML(expStr)}</strong></div>
-                    </div>
-                    <img src="${qrImg}" alt="Warranty QR" width="80" height="80" style="border-radius:10px;border:1px solid #CBD5E1;padding:3px;background:#FFF;" />
-                  </div>
-                </div>
-                <div class="invoice-total-strip">
-                  <span>Grand Total (${escapeHTML(String(inv.quantity))} Unit + ${escapeHTML(String(inv.gstPercent))}% GST)</span>
-                  <span class="mono" style="font-size:18px;color:#0284C7;">₹${Number(inv.grandTotal).toLocaleString('en-IN')}</span>
-                </div>
-                <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px;" class="no-print">
-                  <button type="button" onclick="window.print()" class="btn-cinematic" style="padding:10px 16px;font-size:12.5px;">🖨️ Print / Save PDF</button>
-                  <a href="${escapeHTML(verifyUrl)}" target="_blank" class="btn-secondary-crystal">Open Customer Warranty Page ↗</a>
-                </div>
-              </div>
-            </div>
-          `;
-          e.target.reset();
-          await loadAdminDashboard();
-          showToast('✔ Invoice & 6-Month Server Warranty Activated!');
-        } catch (err) {
-          showToast(err.message);
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
+      // 10. Store Price, ₹200 Renewal Fee & GST Settings
       document.getElementById('settings-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -1204,20 +1948,24 @@
             method: 'POST',
             body: JSON.stringify({
               basePrice: Number(document.getElementById('set-price').value),
+              renewalPrice: Number(document.getElementById('set-renew-price').value),
               gstPercent: Number(document.getElementById('set-gst').value),
               shippingCharge: Number(document.getElementById('set-ship').value),
+              stockCount: Number(document.getElementById('set-stock-count').value),
               stockStatus: document.getElementById('set-stock').value,
               gstin: document.getElementById('set-gstin').value.trim(),
+              companyAddress: document.getElementById('set-comp-addr').value.trim(),
               announcement: document.getElementById('set-announce').value.trim(),
             }),
           });
           await loadAdminDashboard();
-          showToast('✔ Store price, GST & settings updated live!');
+          showToast('✔ Live store price, ₹200 renewal fee & settings updated!');
         } catch (err) {
           showToast(err.message);
         }
       });
 
+      // 11. Coupons & Security Logs
       function renderCouponsList() {
         const list = cachedDashboard.coupons || [];
         const el = document.getElementById('admin-coupons-list');
@@ -1231,9 +1979,23 @@
               <span class="mono" style="font-weight:800;color:var(--brand-cobalt);">${escapeHTML(c.code)}</span>
               <span style="font-size:12.5px;margin-left:8px;">Flat ₹${Number(c.flatDiscount)} OFF • Uses Left: <strong>${Number(c.usesLeft)}</strong></span>
             </div>
-            <span class="pill-tag ${Number(c.usesLeft) > 0 ? 'pill-green' : 'pill-red'}">${Number(c.usesLeft) > 0 ? 'ACTIVE' : 'EXHAUSTED'}</span>
+            <div style="display:flex;gap:7px;align-items:center;">
+              <span class="pill-tag ${Number(c.usesLeft) > 0 ? 'pill-green' : 'pill-red'}">${Number(c.usesLeft) > 0 ? 'ACTIVE' : 'EXHAUSTED'}</span>
+              <button type="button" class="btn-secondary-crystal" style="padding:5px 9px;font-size:11px;color:#B91C1C;" data-del-cp="${escapeHTML(c.code)}">Delete</button>
+            </div>
           </div>
         `).join('');
+
+        el.querySelectorAll('[data-del-cp]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            await adminApi('save-coupon', {
+              method: 'POST',
+              body: JSON.stringify({ deleteCode: btn.getAttribute('data-del-cp') }),
+            });
+            await loadAdminDashboard();
+            showToast('Coupon deleted.');
+          });
+        });
       }
 
       function renderSecurityLogsList() {
@@ -1287,17 +2049,26 @@
 
       document.getElementById('btn-export-csv').addEventListener('click', () => {
         const rows = [
-          ['SerialNo', 'InvoiceId', 'CustomerName', 'PhoneLast4', 'Channel', 'Qty', 'Taxable', 'GST', 'Total', 'StartISO', 'ExpiryISO'],
+          ['SerialNo', 'InvoiceId', 'CustomerName', 'PhoneLast4', 'Channel', 'Qty', 'Taxable', 'GST', 'Total', 'RenewalsCount', 'StartISO', 'ExpiryISO'],
           ...(cachedDashboard.warranties || []).map((w) => [
-            w.serialNo, w.invoiceId, `"${String(w.customerName || '').replace(/"/g, '""')}"`,
-            w.phoneLast4, w.sourceChannel || 'STORE', w.quantity, w.taxableSubtotal,
-            w.gstAmount, w.grandTotal, w.createdAtISO, w.expiryAtISO,
+            w.serialNo,
+            w.invoiceId,
+            `"${String(w.customerName || '').replace(/"/g, '""')}"`,
+            w.phoneLast4,
+            w.sourceChannel || 'STORE',
+            w.quantity,
+            w.taxableSubtotal,
+            w.gstAmount,
+            w.grandTotal,
+            w.renewalCount || 0,
+            w.createdAtISO,
+            w.expiryAtISO,
           ]),
         ];
         const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.join(',')).join('\n');
         const link = document.createElement('a');
         link.setAttribute('href', encodeURI(csvContent));
-        link.setAttribute('download', `RoyalTank_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
+        link.setAttribute('download', `RoyalTank_Complete_Ledger_${new Date().toISOString().slice(0, 10)}.csv`);
         document.body.appendChild(link);
         link.click();
         link.remove();
