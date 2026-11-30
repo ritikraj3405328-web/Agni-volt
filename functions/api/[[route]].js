@@ -1,16 +1,9 @@
 /**
  * AGNI VOLT ELECTRONIC - Royal Tank
  * Zero-Secret Cloudflare Pages Serverless Security Backend
- * Direct Firebase Firestore Security + Anti-Tamper Math Quiz + 12-Char Strong Password
- * + Strict 5 Failed Attempts = 15-Minute Lockout + All 12 Security Rules:
- * - Zero personal numbers / UPI IDs / emails / passwords in frontend code
- * - Server-signed single-use Math Challenge (cannot be bypassed by editing frontend JS)
- * - Minimum 12-character strong password enforcement (Upper + Lower + Digit + Symbol)
- * - 5 failed login attempts = 15-minute Firebase-persisted IP lockout + intrusion audit log
- * - Server-recomputed pricing (900 + 18% GST) & integer quantity lock (1..50)
- * - Auto-amount UPI deep-link & Desktop QR generator
- * - Anti-UTR-Replay lock (12-digit unique UTR enforcement)
- * - Tamper-proof 6-month server-locked warranty & lifetime archive
+ * Direct Firebase Firestore Security + Simple Single+Single=Double Digit Anti-Tamper Math Quiz
+ * + 12-Char Strong Password + Strict 5 Failed Attempts = 15-Minute Firebase Lockout
+ * + All 12 Security Rules Intact & Uncut
  */
 
 const MAX_ADMIN_FAILED_ATTEMPTS = 5;
@@ -124,20 +117,22 @@ function base64UrlDecodeString(b64Url) {
 }
 
 function getEdgeSigningSecret(env) {
-  return String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret');
+  return String(env.WEBHOOK_SECRET || env.FIREBASE_PRIVATE_KEY || 'rt-edge-secret').trim();
 }
 
-// Create Server-Signed Anti-Tamper Math Quiz Challenge (Valid 3 Minutes, Single-Use)
+// Create Simple Single-Digit + Single-Digit = Double-Digit Server-Signed Quiz (e.g. 7 + 8 = 15)
 async function createSignedMathChallenge(env) {
-  const a = randomIntBetween(7, 19);
-  const b = randomIntBetween(4, 12);
-  const c = randomIntBetween(11, 49);
-  const usePlus = randomIntBetween(0, 1) === 1;
-  const answer = usePlus ? a * b + c : a * b - c;
-  const question = `(${a} × ${b}) ${usePlus ? '+' : '−'} ${c} = ?`;
+  let a = randomIntBetween(5, 9);
+  let b = randomIntBetween(5, 9);
+  if (a + b < 10) {
+    a = 8;
+    b = 7;
+  }
+  const answer = a + b; // Always double digit (10 to 18)
+  const question = `${a} + ${b} = ?`;
 
   const cid = generateSecureId('MTH');
-  const exp = Date.now() + 3 * 60 * 1000;
+  const exp = Date.now() + 5 * 60 * 1000;
   const secret = getEdgeSigningSecret(env);
   const ansHash = await hmacSign(secret, `MATH_ANS:${cid}:${answer}`);
   const payloadEncoded = base64UrlEncode(JSON.stringify({ cid, ansHash, exp }));
@@ -146,11 +141,11 @@ async function createSignedMathChallenge(env) {
   return {
     question,
     challengeToken: `${payloadEncoded}.${sig}`,
-    expiresInSec: 180,
+    expiresInSec: 300,
   };
 }
 
-// Verify Server-Signed Math Quiz Answer & Enforce Single-Use in Firebase Firestore
+// Verify Server-Signed Math Quiz Answer & Enforce Single-Use in Firebase Firestore via Atomic PATCH
 async function verifyAndConsumeMathChallenge(env, token, challengeToken, userAnswerRaw) {
   if (!challengeToken || typeof challengeToken !== 'string') return false;
   const parts = challengeToken.split('.');
@@ -177,13 +172,14 @@ async function verifyAndConsumeMathChallenge(env, token, challengeToken, userAns
     return false;
   }
 
-  const parsedNum = Number(String(userAnswerRaw ?? '').trim());
-  if (!Number.isInteger(parsedNum)) {
+  const cleanedAns = String(userAnswerRaw ?? '').trim();
+  if (!/^[0-9]{1,3}$/.test(cleanedAns)) {
     return false;
   }
+  const parsedNum = parseInt(cleanedAns, 10);
 
-  // Single-use Firestore lock so an attacker cannot replay the same solved challenge
-  const consumed = await fsCreateDocStrict(env, token, 'used_challenges', parsed.cid, {
+  // Atomic create-only lock in Firebase Firestore (prevents replay even if JS is modified)
+  const consumed = await fsCreateIfNotExists(env, token, `used_challenges/${parsed.cid}`, {
     cid: parsed.cid,
     usedAtMs: Date.now(),
   });
@@ -244,10 +240,12 @@ async function getGoogleAccessToken(env) {
   if (!env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY || !env.FIREBASE_PROJECT_ID) {
     throw new Error('Server configuration missing in Cloudflare Environment Variables');
   }
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
+  const clientEmail = String(env.FIREBASE_CLIENT_EMAIL).trim();
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: 'RS256', typ: 'JWT' };
   const claim = {
-    iss: env.FIREBASE_CLIENT_EMAIL,
+    iss: clientEmail,
     scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token',
     iat: now,
@@ -283,7 +281,7 @@ async function getGoogleAccessToken(env) {
     body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
   });
   const tokenJson = await tokenRes.json();
-  if (!tokenJson.access_token) throw new Error('Failed to obtain server token');
+  if (!tokenJson.access_token) throw new Error(`Failed to obtain server token (${projectId})`);
   return tokenJson.access_token;
 }
 
@@ -332,7 +330,8 @@ function fromFirestoreFields(fields = {}) {
 }
 
 async function fsGetDoc(env, token, path) {
-  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 404) return null;
   const data = await res.json();
@@ -345,11 +344,12 @@ async function fsGetDoc(env, token, path) {
 }
 
 async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
   const cleanPayload = { ...payload };
   delete cleanPayload.id;
   delete cleanPayload._updateTime;
 
-  let url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+  let url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`;
   if (expectedUpdateTime) {
     url += `?currentDocument.updateTime=${encodeURIComponent(expectedUpdateTime)}`;
   }
@@ -365,21 +365,28 @@ async function fsSetDoc(env, token, path, payload, expectedUpdateTime = null) {
   return res.ok;
 }
 
-async function fsCreateDocStrict(env, token, collectionPath, docId, payload) {
-  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionPath}?documentId=${encodeURIComponent(docId)}`;
+// Atomic Create-Only Document (Fails if doc already exists — blocks replay attacks)
+async function fsCreateIfNotExists(env, token, path, payload) {
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
+  const cleanPayload = { ...payload };
+  delete cleanPayload.id;
+  delete cleanPayload._updateTime;
+
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}?currentDocument.exists=false`;
   const res = await fetch(url, {
-    method: 'POST',
+    method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ fields: toFirestoreFields(payload) }),
+    body: JSON.stringify({ fields: toFirestoreFields(cleanPayload) }),
   });
   return res.ok;
 }
 
 async function fsListCollection(env, token, collectionName, limit = 100) {
-  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collectionName}?pageSize=${limit}`;
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionName}?pageSize=${limit}`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) return [];
   const data = await res.json();
@@ -390,7 +397,8 @@ async function fsListCollection(env, token, collectionName, limit = 100) {
 }
 
 async function fsDeleteDoc(env, token, path) {
-  const url = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+  const projectId = String(env.FIREBASE_PROJECT_ID).trim();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${path}`;
   const res = await fetch(url, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
@@ -419,31 +427,31 @@ async function enforceEdgeRateLimit(env, token, ip, bucket, maxAttempts = 12, wi
   return true;
 }
 
-// Direct Firebase 5-Attempt / 15-Minute Admin Lockout Tracker
-async function getAdminLoginLockState(env, token, ip) {
-  const ipHash = (await hmacSign(getEdgeSigningSecret(env), `admin_fail5:${ip}`)).slice(0, 24);
-  const path = `security_ratelimits/${ipHash}`;
-  const record = await fsGetDoc(env, token, path);
+// Direct Firebase 5-Attempt / 15-Minute Admin Lockout Tracker (Immune to Mobile IPv6 Rotation)
+const ADMIN_GATE_LOCK_PATH = 'security_ratelimits/admin_gate_lock_v1';
+
+async function getAdminLoginLockState(env, token) {
+  const record = await fsGetDoc(env, token, ADMIN_GATE_LOCK_PATH);
   const now = Date.now();
 
   if (!record || now > Number(record.resetAtMs || 0)) {
-    return { locked: false, count: 0, retryAfterSec: 0, path };
+    return { locked: false, count: 0, retryAfterSec: 0 };
   }
   const count = Number(record.count || 0);
   if (count >= MAX_ADMIN_FAILED_ATTEMPTS) {
     const retryAfterSec = Math.max(1, Math.ceil((Number(record.resetAtMs) - now) / 1000));
-    return { locked: true, count, retryAfterSec, path };
+    return { locked: true, count, retryAfterSec };
   }
-  return { locked: false, count, retryAfterSec: 0, path };
+  return { locked: false, count, retryAfterSec: 0 };
 }
 
 async function incrementAdminFailedAttempt(env, token, ip, reason) {
-  const state = await getAdminLoginLockState(env, token, ip);
+  const state = await getAdminLoginLockState(env, token);
   const now = Date.now();
   const newCount = state.count + 1;
   const resetAtMs = now + ADMIN_LOCKOUT_MS;
 
-  await fsSetDoc(env, token, state.path, {
+  await fsSetDoc(env, token, ADMIN_GATE_LOCK_PATH, {
     count: newCount,
     resetAtMs,
     lastReason: reason,
@@ -470,8 +478,7 @@ async function incrementAdminFailedAttempt(env, token, ip, reason) {
 }
 
 async function clearAdminFailedAttempts(env, token, ip) {
-  const ipHash = (await hmacSign(getEdgeSigningSecret(env), `admin_fail5:${ip}`)).slice(0, 24);
-  await fsDeleteDoc(env, token, `security_ratelimits/${ipHash}`);
+  await fsDeleteDoc(env, token, ADMIN_GATE_LOCK_PATH);
 
   const now = Date.now();
   const ipTag = (await hmacSign(getEdgeSigningSecret(env), ip)).slice(0, 10).toUpperCase();
@@ -575,9 +582,9 @@ export async function onRequest(context) {
 
     const token = await getGoogleAccessToken(env);
 
-    // 1A. SERVER-SIGNED MATH SECURITY QUIZ CHALLENGE + CURRENT LOCK STATUS
+    // 1A. SERVER-SIGNED SIMPLE MATH SECURITY QUIZ + FIREBASE LOCK STATUS
     if (route === 'admin-challenge' && request.method === 'GET') {
-      const lockState = await getAdminLoginLockState(env, token, ip);
+      const lockState = await getAdminLoginLockState(env, token);
       const challenge = await createSignedMathChallenge(env);
       return jsonResponse({
         ok: true,
@@ -589,12 +596,12 @@ export async function onRequest(context) {
       });
     }
 
-    // 1B. HARDENED FIREBASE-CONNECTED ADMIN LOGIN (Math Quiz + 12-Char Strong Password + 5-Fail = 15-Min Block)
+    // 1B. HARDENED FIREBASE-CONNECTED ADMIN LOGIN (Simple Math Quiz + 12-Char Strong Password + 5-Fail = 15-Min Block)
     if (route === 'admin-login' && request.method === 'POST') {
-      const lockState = await getAdminLoginLockState(env, token, ip);
+      const lockState = await getAdminLoginLockState(env, token);
       if (lockState.locked) {
         return jsonResponse({
-          error: `5 galat attempts ke karan IP 15 minute ke liye blocked hai. (${lockState.retryAfterSec}s bache hain)`,
+          error: `5 galat attempts ke karan Admin Gate 15 minute ke liye blocked hai. (${lockState.retryAfterSec}s bache hain)`,
           locked: true,
           retryAfterSec: lockState.retryAfterSec,
           attemptsRemaining: 0,
@@ -608,7 +615,7 @@ export async function onRequest(context) {
       }
 
       const expectedEmail = String(env.ADMIN_EMAIL).trim().toLowerCase();
-      const expectedPass = String(env.ADMIN_PASSWORD);
+      const expectedPass = String(env.ADMIN_PASSWORD).trim();
 
       if (!isStrong12CharPassword(expectedPass)) {
         return jsonResponse({
@@ -618,11 +625,11 @@ export async function onRequest(context) {
 
       const body = await request.json();
       const inputEmail = String(body.email || '').trim().toLowerCase();
-      const inputPass = String(body.password || '');
+      const inputPass = String(body.password || '').trim();
       const challengeToken = String(body.challengeToken || '');
       const mathAnswer = body.mathAnswer;
 
-      // Step 1: Verify Server-Signed Math Quiz FIRST (Blocks bots & frontend JS tampering)
+      // Step 1: Verify Server-Signed Math Quiz FIRST (Single-use in Firebase Firestore)
       const mathValid = await verifyAndConsumeMathChallenge(env, token, challengeToken, mathAnswer);
       const nextChallenge = await createSignedMathChallenge(env);
 
@@ -630,7 +637,7 @@ export async function onRequest(context) {
         const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'WRONG_OR_EXPIRED_MATH_QUIZ');
         return jsonResponse({
           error: failInfo.locked
-            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            ? '5 galat attempts poore! Firebase Security block 15 minute ke liye active ho gaya hai.'
             : `Galat Math Security Answer! (${failInfo.attemptsRemaining} attempts bache hain)`,
           locked: failInfo.locked,
           retryAfterSec: failInfo.retryAfterSec,
@@ -644,7 +651,7 @@ export async function onRequest(context) {
         const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'PASSWORD_UNDER_12_CHARS');
         return jsonResponse({
           error: failInfo.locked
-            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            ? '5 galat attempts poore! Firebase Security block 15 minute ke liye active ho gaya hai.'
             : `Password kam se kam 12 characters ka hona chahiye! (${failInfo.attemptsRemaining} attempts bache hain)`,
           locked: failInfo.locked,
           retryAfterSec: failInfo.retryAfterSec,
@@ -661,7 +668,7 @@ export async function onRequest(context) {
         const failInfo = await incrementAdminFailedAttempt(env, token, ip, 'INVALID_ADMIN_CREDENTIALS');
         return jsonResponse({
           error: failInfo.locked
-            ? '5 galat attempts poore! Security block 15 minute ke liye active ho gaya hai.'
+            ? '5 galat attempts poore! Firebase Security block 15 minute ke liye active ho gaya hai.'
             : `Galat Admin Email ya Password! (${failInfo.attemptsRemaining} attempts bache hain)`,
           locked: failInfo.locked,
           retryAfterSec: failInfo.retryAfterSec,
@@ -670,7 +677,7 @@ export async function onRequest(context) {
         }, failInfo.locked ? 429 : 401);
       }
 
-      // Step 4: Clear Failure Counter, Log Success in Firebase & Issue 7-Day HMAC Session Token
+      // Step 4: Clear Failure Counter, Save Login Audit in Firebase & Issue 7-Day HMAC Session Token
       await clearAdminFailedAttempts(env, token, ip);
       await fsSetDoc(env, token, 'admin_registry/edge_super_admin', {
         role: 'SUPER_ADMIN',
@@ -790,7 +797,7 @@ export async function onRequest(context) {
       const serverCreatedAtMs = Date.now();
 
       if (paymentMode === 'ONLINE_UPI') {
-        const utrLocked = await fsCreateDocStrict(env, token, 'used_utrs', utrNumber, {
+        const utrLocked = await fsCreateIfNotExists(env, token, `used_utrs/${utrNumber}`, {
           utrNumber,
           invoiceId,
           serialNo,
